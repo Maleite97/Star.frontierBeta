@@ -3,7 +3,7 @@ name: Star Frontier Beta validation
 on:
   push:
     branches:
-      - integration/consolidated-beta-2026-12
+      - main
     paths:
       - "src/**"
       - "scripts/**"
@@ -13,7 +13,6 @@ on:
   pull_request:
     branches:
       - main
-      - integration/consolidated-beta-2026-12
     paths:
       - "src/**"
       - "scripts/**"
