@@ -17,7 +17,10 @@
     "build:gravity:wasm": "bash scripts/build-gravity-wasm.sh",
     "build:runtime:wasm": "bash scripts/build-runtime-wasm.sh",
     "build:positronic:wasm": "bash scripts/build-positronic-wasm.sh",
-    "test:osm": "node --test scripts/fetch-jau-osm.test.js"
+    "test:osm": "node --test scripts/fetch-jau-osm.test.js",
+    "build:refinery:wasm": "bash scripts/build-refinery-wasm.sh",
+    "prepare:jau:osm": "node scripts/fetch-jau-osm.mjs",
+    "prepare:jau:earth:environment": "python3 scripts/prepare-jau-earth-environment.py"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3",
