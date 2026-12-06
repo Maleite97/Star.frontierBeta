@@ -1,0 +1,88 @@
+name: Limpar APKs antigos do Star Frontier
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_delete:
+        description: "Marque true para excluir APKs de compilações que falharam e manter só os 2 APKs bem-sucedidos mais recentes"
+        required: true
+        type: boolean
+        default: false
+  workflow_run:
+    workflows:
+      - Build Star Frontier Android APK
+    types:
+      - completed
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cleanup-star-frontier-apk-artifacts
+  cancel-in-progress: false
+
+jobs:
+  cleanup-apk-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Manter os 2 APKs mais recentes de compilações bem-sucedidas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM_DELETE: ${{ github.event_name == 'workflow_run' || inputs.confirm_delete }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Buscando artefatos star-frontier-debug-apk..."
+          mapfile -t artifacts < <(
+            gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.name == "star-frontier-debug-apk" and .expired == false) | [.id, .created_at, .size_in_bytes, .workflow_run.id] | @tsv' \
+              | sort -t $'\t' -k2,2r
+          )
+
+          keep=2
+          successful_kept=0
+          declare -a delete_ids=()
+          declare -a delete_details=()
+          declare -a pending_details=()
+          echo "Artefatos encontrados: ${#artifacts[@]}"
+
+          for artifact in "${artifacts[@]}"; do
+            IFS=$'\t' read -r artifact_id created_at size_bytes run_id <<< "$artifact"
+            run_state="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" --jq '[.status, (.conclusion // "")] | @tsv')"
+            IFS=$'\t' read -r run_status run_conclusion <<< "$run_state"
+
+            if [[ "$run_status" != "completed" ]]; then
+              pending_details+=("ID=$artifact_id | execução=$run_status | criado=$created_at")
+              continue
+            fi
+
+            if [[ "$run_conclusion" == "success" && "$successful_kept" -lt "$keep" ]]; then
+              echo "PRESERVAR ID=$artifact_id | compilação=success | criado=$created_at"
+              ((successful_kept+=1))
+            else
+              delete_ids+=("$artifact_id")
+              delete_details+=("ID=$artifact_id | conclusão=${run_conclusion:-sem conclusão} | criado=$created_at | tamanho=$size_bytes bytes")
+            fi
+          done
+
+          echo ""
+          echo "APKs bem-sucedidos preservados: $successful_kept de $keep"
+          echo "Artefatos para excluir: ${#delete_ids[@]}"
+          for detail in "${delete_details[@]}"; do echo "EXCLUIR $detail"; done
+          for detail in "${pending_details[@]}"; do echo "AGUARDAR $detail"; done
+
+          if [[ "$CONFIRM_DELETE" != "true" ]]; then
+            echo "::notice::Prévia concluída. Nenhum artefato foi excluído. Execute novamente com confirm_delete=true para confirmar."
+            exit 0
+          fi
+
+          deleted=0
+          for artifact_id in "${delete_ids[@]}"; do
+            echo "Excluindo artefato APK ID $artifact_id..."
+            gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
+            ((deleted+=1))
+          done
+
+          echo "::notice::Limpeza automática concluída. $deleted artefatos excluídos. Foram preservados até os 2 APKs mais recentes de execuções concluídas com sucesso; execuções ainda em andamento foram mantidas."
