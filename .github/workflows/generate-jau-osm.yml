@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - name: Gerar dados OSM de Jaú
-        run: node scripts/fetch-jau-osm.mjs
+        run: npm run prepare:jau:osm
         env:
           OSM_RADIUS_METERS: ${{ inputs.radius_meters || '700' }}
       - name: Publicar asset gerado
