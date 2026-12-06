@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - integration/consolidated-beta-2026-12
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
       - feature/planetary-transport-terrain-reference-cores
