@@ -1,13 +1,26 @@
 {
-  "name": "star-frontier-android",
-  "version": "0.1.0",
+  "name": "star-frontier-beta",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "android:sync": "npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "test": "node --test $(find src scripts -type f -name '*.test.js' -print)",
+    "android:add": "npx cap add android",
+    "build:earth:wasm": "bash scripts/build-earth-wasm.sh",
+    "build:ship:wasm": "bash scripts/build-ship-flight-wasm.sh",
+    "prepare:earth:etopo": "python3 scripts/prepare-etopo2022.py",
+    "prepare:earth:visual": "python3 scripts/prepare-earth-blue-marble.py",
+    "build:gravity:wasm": "bash scripts/build-gravity-wasm.sh",
+    "build:runtime:wasm": "bash scripts/build-runtime-wasm.sh",
+    "build:positronic:wasm": "bash scripts/build-positronic-wasm.sh",
+    "test:osm": "node --test scripts/fetch-jau-osm.test.js",
+    "build:refinery:wasm": "bash scripts/build-refinery-wasm.sh",
+    "prepare:jau:osm": "node scripts/fetch-jau-osm.mjs",
+    "prepare:jau:earth:environment": "python3 scripts/prepare-jau-earth-environment.py"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3",
@@ -17,5 +30,9 @@
     "@capacitor/cli": "^7.4.3",
     "@capacitor/android": "^7.4.3",
     "vite": "^6.4.1"
+  },
+  "description": "Star Frontier Beta experimental game runtime and Capacitor Android package",
+  "engines": {
+    "node": ">=22"
   }
 }

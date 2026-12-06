@@ -1,0 +1,35 @@
+name: Generate Jaú OpenStreetMap asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      radius_meters:
+        description: "Raio da região ao redor da BT-01 (150 a 1200 metros)"
+        required: false
+        default: "700"
+  schedule:
+    - cron: "23 7 1 */2 *"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Gerar dados OSM de Jaú
+        run: npm run prepare:jau:osm
+        env:
+          OSM_RADIUS_METERS: ${{ inputs.radius_meters || '700' }}
+      - name: Publicar asset gerado
+        uses: actions/upload-artifact@v4
+        with:
+          name: jau-bt01-osm
+          path: public/data/osm/jau-bt01.json
+          if-no-files-found: error
+          retention-days: 30
