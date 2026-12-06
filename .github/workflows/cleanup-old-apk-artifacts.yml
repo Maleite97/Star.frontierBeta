@@ -1,4 +1,4 @@
-name: Limpar APKs antigos do Star Frontier
+name: Limpeza manual de APKs antigos do Star Frontier
 
 on:
   workflow_dispatch:
@@ -8,11 +8,6 @@ on:
         required: true
         type: boolean
         default: false
-  workflow_run:
-    workflows:
-      - Build Star Frontier Android APK
-    types:
-      - completed
 
 permissions:
   actions: write
@@ -29,7 +24,7 @@ jobs:
       - name: Manter os 2 APKs mais recentes de compilações bem-sucedidas
         env:
           GH_TOKEN: ${{ github.token }}
-          CONFIRM_DELETE: ${{ github.event_name == 'workflow_run' || inputs.confirm_delete }}
+          CONFIRM_DELETE: ${{ inputs.confirm_delete }}
         shell: bash
         run: |
           set -euo pipefail
