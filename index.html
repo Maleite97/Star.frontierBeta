@@ -1,93 +1,692 @@
+
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#061222">
-  <title>Star Frontier — Protótipo 0.1</title>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  >
+  <meta name="theme-color" content="#030b18">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <title>Star Frontier</title>
+
   <link rel="stylesheet" href="./style.css">
-  <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
-  </script>
 </head>
+
 <body>
-  <div id="game-root"></div>
 
-  <section id="login-screen" class="screen">
-    <div class="login-card">
-      <div class="brand">✦ STAR FRONTIER</div>
-      <p class="subtitle">Explore · Conquiste · Evolua</p>
-      <label>Nome de usuário</label>
-      <input id="login-name" maxlength="18" placeholder="Seu nome de piloto" autocomplete="username">
-      <label>Senha (protótipo local)</label>
-      <input id="login-pass" type="password" placeholder="Crie ou digite uma senha" autocomplete="current-password">
-      <label>E-mail</label>
-      <input id="login-email" type="email" placeholder="seu@email.com">
-      <label>País / bandeira</label>
-      <select id="country">
-        <option value="🇧🇷">🇧🇷 Brasil</option><option value="🇵🇹">🇵🇹 Portugal</option>
-        <option value="🇺🇸">🇺🇸 Estados Unidos</option><option value="🇯🇵">🇯🇵 Japão</option>
-        <option value="🇨🇦">🇨🇦 Canadá</option><option value="🇫🇷">🇫🇷 França</option>
-      </select>
-      <div class="button-row">
-        <button id="login-btn" class="primary">Entrar / Cadastrar</button>
-        <button id="forgot-btn" class="secondary">Esqueci a senha</button>
-      </div>
-      <small>Protótipo: cadastro e sessão ficam somente neste aparelho. Não use senha real.</small>
-    </div>
-  </section>
-
-  <section id="menu-screen" class="screen hidden">
-    <header class="topbar">
-      <div><b>✦ STAR FRONTIER</b><small id="profile-line">Piloto · Nv. 1</small></div>
-      <div class="wallet"><span>◉ <b id="credits">1.000</b> CR</span><span>◆ <b id="ore-total">0</b> minério</span></div>
-    </header>
-    <div class="menu-layout">
-      <nav class="menu-nav">
-        <button data-panel="play" class="primary">▶ Iniciar o jogo</button>
-        <button data-panel="story">▤ Modo história</button>
-        <button data-panel="character">♙ Personagens</button>
-        <button data-panel="ships">✧ Naves</button>
-        <button data-panel="shop">🛒 Loja do jogo</button>
-        <button data-panel="settings">⚙ Configurações de partida</button>
-        <button id="logout-btn" class="secondary">↩ Voltar à tela de login</button>
-      </nav>
-      <main class="menu-panel">
-        <div class="hero-panel">
-          <h1 id="panel-title">Hangar orbital</h1>
-          <p id="panel-copy">Sua jornada começa no Setor Orion. Escolha uma atividade ou decole.</p>
-          <div class="ship-preview"><span class="ship-icon">◢</span><div><b id="ship-name">Aurora-7</b><small>Classe exploradora · nave inicial</small></div></div>
-          <div id="panel-content"></div>
+  <!-- EXPERIÊNCIA DE BOAS-VINDAS -->
+  <section id="startup-screen" class="screen hidden" aria-label="Boas-vindas ao Star Frontier">
+    <div class="startup-shell">
+      <header class="startup-topbar">
+        <div class="startup-brand-lockup">
+          <span class="startup-brand-mark" aria-hidden="true">SF</span>
+          <span><b>STAR FRONTIER</b><small>PROGRAMA DE EXPLORAÇÃO</small></span>
         </div>
-        <div class="side-note"><b>Boletim da estação</b><p id="bulletin">Asteroides ricos em ferro foram detectados na rota de mineração.</p><b>Suporte & comunidade</b><p>Protótipo offline: notícias e suporte online serão adicionados em uma próxima etapa.</p></div>
+        <div class="startup-online"><i></i><span>INTERFACE DE ENTRADA PRONTA</span></div>
+      </header>
+
+      <main class="startup-hero">
+        <section class="startup-copy">
+          <p class="startup-eyebrow"><span>01</span> · UMA NOVA FRONTEIRA</p>
+          <h1>O universo<br><em>não termina</em><br>aqui.</h1>
+          <p class="startup-message">Assuma seu lugar a bordo. Explore mundos, descubra sinais desconhecidos e escreva sua própria jornada entre as estrelas.</p>
+          <div class="startup-cta">
+            <button id="startup-play-btn" class="startup-play-btn" type="button">
+              <span>ACESSAR CENTRAL</span><b aria-hidden="true">↗</b>
+            </button>
+            <small>ACESSO À CONTA E À EXPERIÊNCIA</small>
+          </div>
+        </section>
+
+        <section class="startup-visual" aria-label="Ilustração da nave em órbita">
+          <div class="startup-visual-grid" aria-hidden="true"></div>
+          <div class="startup-coordinate startup-coordinate-top">SECTOR 07 <span>·</span> DEEP SPACE</div>
+          <div class="startup-planet startup-planet-earth" aria-hidden="true"></div>
+          <div class="startup-orbit startup-orbit-one" aria-hidden="true"></div>
+          <div class="startup-orbit startup-orbit-two" aria-hidden="true"></div>
+          <div class="startup-moon" aria-hidden="true"></div>
+          <div class="startup-ship-silhouette" aria-hidden="true"><i></i><b></b><span></span></div>
+          <div class="startup-visual-caption"><i></i><span>AURORA-7</span><small>NAVE DE EXPLORAÇÃO</small></div>
+          <div class="startup-coordinate startup-coordinate-bottom">TERRA <span>/</span> ÓRBITA BAIXA</div>
+        </section>
       </main>
+
+      <footer class="startup-feature-grid">
+        <article class="startup-feature startup-feature-cyan"><span>01 / NAVE</span><b>AURORA-7</b><small>Uma base móvel entre as estrelas</small></article>
+        <article class="startup-feature startup-feature-violet"><span>02 / DESTINO</span><b>TERRA E LUA</b><small>Mundos para explorar e conhecer</small></article>
+        <article class="startup-feature startup-feature-amber"><span>03 / MISSÃO</span><b>FRONTEIRA ABERTA</b><small>Descoberta, ciência e sobrevivência</small></article>
+      </footer>
+      <div class="startup-bottomline"><span>STAR FRONTIER <i>·</i> EXPERIÊNCIA EM DESENVOLVIMENTO</span><span>BUILD / MOBILE</span></div>
     </div>
   </section>
 
-  <section id="game-screen" class="hidden">
-    <div id="hud">
-      <div class="hud-card"><b id="hud-user">PILOTO</b><span>Casco <b id="hull">100%</b></span><span>Escudo <b id="shield">100%</b></span></div>
-      <div class="hud-card right"><span>Velocidade <b id="speed">0</b></span><span>Combustível <b id="fuel">100%</b></span><span>Carga <b id="cargo">0 / 100</b></span><span>Créditos <b id="hud-credits">1.000</b></span></div>
-      <button id="game-menu" class="hud-menu">☰ Menu</button>
-      <div id="npc-bubble" class="npc-bubble hidden"><b id="npc-name">Técnica de mineração</b><p id="npc-text">Bem-vindo à estação.</p><button id="npc-close">Fechar</button></div>
-      <div id="toast" class="toast hidden"></div>
-    </div>
-    <div id="flight-controls">
-      <div class="control-side left-side">
-        <div class="control-label">MOVIMENTO</div><div id="move-stick" class="stick"><div class="knob"></div></div>
-        <button id="mine-btn" class="control-button">⛏ MINERAR</button>
+  <!-- LOGIN -->
+  <section id="login-screen" class="screen hidden">
+    <div class="login-card">
+      <div class="brand">STAR FRONTIER</div>
+      <p class="subtitle">Uma nova fronteira espera por você.</p>
+
+      <label for="login-name">Nome do piloto</label>
+      <input
+        id="login-name"
+        type="text"
+        placeholder="Seu nome"
+        autocomplete="username"
+      >
+
+      <label for="login-pass">Senha</label>
+      <input
+        id="login-pass"
+        type="password"
+        placeholder="Sua senha"
+        autocomplete="current-password"
+      >
+
+      <label for="login-email">E-mail</label>
+      <input
+        id="login-email"
+        type="email"
+        placeholder="Seu e-mail"
+        autocomplete="email"
+      >
+
+      <label for="country">País</label>
+      <select id="country">
+        <option value="Brasil">Brasil</option>
+        <option value="Portugal">Portugal</option>
+        <option value="Estados Unidos">Estados Unidos</option>
+        <option value="Outro">Outro</option>
+      </select>
+
+      <div class="button-row">
+        <button id="login-btn" class="primary">ENTRAR</button>
+        <button id="forgot-btn" class="secondary">RECUPERAR</button>
       </div>
-      <div class="control-side right-side">
-        <div class="control-label">MIRA / ROTAÇÃO</div><div id="aim-stick" class="stick"><div class="knob"></div></div>
-        <div class="button-pair"><button id="fire-btn" class="control-button">◎ DISPARAR</button><button id="interact-btn" class="control-button">F INTERAGIR</button></div>
-        <div class="button-pair"><button id="throttle-btn" class="control-button">▲ ACELERAR</button><button id="brake-btn" class="control-button">▼ FREAR</button></div>
-        <button id="camera-btn" class="control-button">CÂMERA: 3ª PESSOA</button>
-      </div>
-    </div>
-    <div id="game-menu-modal" class="modal hidden">
-      <div class="modal-card"><h2>Menu de voo</h2><button id="resume-btn" class="primary">Retomar</button><button id="return-menu-btn">Voltar ao menu principal</button></div>
+
+      <small>Prepare sua nave e explore o universo de Star Frontier.</small>
     </div>
   </section>
+
+  <!-- MENU PRINCIPAL -->
+  <section id="menu-screen" class="screen hidden">
+
+    <header class="topbar">
+      <div>
+        <b>STAR FRONTIER</b>
+        <small>Central de comando</small>
+      </div>
+
+      <div class="wallet">
+        <span>Créditos: <b id="menu-credits">0</b></span>
+      </div>
+    </header>
+
+    <div class="menu-layout">
+
+      <nav class="menu-nav">
+        <button data-panel="play">JOGAR</button>
+        <button data-panel="story">HISTÓRIA</button>
+        <button data-panel="character">PERSONAGEM</button>
+        <button data-panel="ships">NAVE</button>
+        <button data-panel="shop">LOJA</button>
+        <button data-panel="settings">CONFIGURAÇÕES</button>
+        <button id="logout-btn" class="secondary">SAIR</button>
+      </nav>
+
+      <main class="menu-panel">
+        <div id="panel-content" class="hero-panel"></div>
+
+        <aside class="side-note">
+          <h3>FRONTEIRA ESTELAR</h3>
+          <p>
+            Explore, descubra recursos e construa seu caminho
+            entre as estrelas.
+          </p>
+        </aside>
+      </main>
+
+    </div>
+  </section>
+
+  <!-- JOGO -->
+  <section id="game-screen" class="hidden">
+
+    <div id="game-root"></div>
+
+    <!-- HUD DE EXPLORAÇÃO -->
+    <div id="character-hud" class="character-hud" aria-label="HUD de exploração">
+      <div class="character-hud-top" data-hud-editable="top">
+        <div class="character-identity">
+          <span class="character-kicker">STAR FRONTIER // EXPLORAÇÃO</span>
+          <b id="character-name">EXPLORADOR</b>
+        </div>
+        <div class="character-top-actions">
+          <button id="character-camera-btn" class="character-camera-btn" type="button">CÂMERA: 1ª PESSOA</button>
+          <button id="character-action-btn" class="character-action-btn" type="button" disabled>◎ AÇÃO</button>
+          <button id="elevator-up-btn" class="character-action-btn hidden" type="button" disabled>↑ SUBIR</button>
+          <button id="elevator-down-btn" class="character-action-btn hidden" type="button" disabled>↓ DESCER</button>
+          <button id="inventory-open-btn" class="character-inventory-btn" type="button">INVENTÁRIO</button>
+          <button id="character-menu-btn" class="character-menu-btn" aria-label="Abrir menu">☰</button>
+        </div>
+      </div>
+
+      <div class="character-earth-clock" aria-label="Horário terrestre">
+        <b id="character-earth-time">--/--/----, --:--:-- · JAÚ</b>
+        <small id="character-earth-utc">UTC --/--/----, --:--:--</small>
+      </div>
+
+      <div class="character-status" data-hud-editable="status">
+        <div class="character-stat">
+          <div class="character-stat-heading"><span>SAÚDE</span><b id="character-health-value">100%</b></div>
+          <div class="character-track"><div id="character-health" class="character-fill health-fill"></div></div>
+        </div>
+        <div class="character-stat">
+          <div class="character-stat-heading"><span>ENERGIA</span><b id="character-stamina-value">100%</b></div>
+          <div class="character-track"><div id="character-stamina" class="character-fill stamina-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="character-quick-equipment" data-hud-editable="equipment" aria-label="Equipamento rápido">
+        <div class="quick-slot"><span>ARMA</span><b id="quick-weapon">VAZIO</b></div>
+        <div class="quick-slot"><span>FERRAMENTA</span><b id="quick-tool">VAZIO</b></div>
+        <div class="quick-slot"><span>MÁQUINA</span><b id="quick-machine">VAZIO</b></div>
+      </div>
+
+      <div class="character-interaction" data-hud-editable="interaction">
+        <span>INTERAÇÃO</span>
+        <b id="character-interaction">SEM ALVO PRÓXIMO</b>
+      </div>
+
+      <!-- CONTROLES DO PERSONAGEM: independentes dos controles da nave -->
+      <div id="character-controls" class="character-controls">
+        <div id="character-aim-area" class="character-aim-area" aria-label="Arraste para olhar ao redor"></div>
+        <div id="character-aim-reticle" class="character-aim-reticle" aria-hidden="true"><i></i><b></b><i></i></div>
+        <div id="character-move-stick" data-hud-editable="move" class="character-move-stick" aria-label="Movimentar personagem">
+          <span class="character-move-knob"></span>
+          <small>MOVER</small>
+        </div>
+        <div class="character-action-cluster" data-hud-editable="action" aria-label="Ações de movimento">
+          <button id="character-jump-btn" class="character-movement-btn jump-btn" type="button" aria-label="Pular">↑<small>PULAR</small></button>
+          <button id="character-sprint-btn" class="character-movement-btn sprint-btn" type="button" aria-label="Correr">»<small>CORRER</small></button>
+          <button id="character-animation-btn" class="character-movement-btn animation-btn" type="button" aria-label="Testar animação">✦<small>ANIMAÇÃO</small></button>
+          <button id="character-aim-btn" class="character-movement-btn aim-btn" type="button" aria-label="Ativar mira" disabled>⌖<small>MIRAR</small></button>
+          <button id="character-phaser-btn" class="character-movement-btn phaser-btn" type="button" aria-label="Disparar Phaser" disabled>⚡<small>PHASER</small><i id="phaser-charge-fill"></i></button>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- INVENTÁRIO E VESTUÁRIO DO PERSONAGEM -->
+    <div id="inventory-modal" class="inventory-modal hidden" aria-hidden="true">
+      <section class="inventory-window" role="dialog" aria-modal="true" aria-labelledby="inventory-title">
+        <header class="inventory-header">
+          <div><span class="inventory-kicker">SISTEMA DO EXPLORADOR</span><h2 id="inventory-title">INVENTÁRIO</h2></div>
+          <button id="inventory-close-btn" class="inventory-close-btn" type="button" aria-label="Fechar inventário">✕</button>
+        </header>
+        <nav class="inventory-tabs inventory-owner-tabs" aria-label="Inventário do personagem">
+          <button class="inventory-tab active" type="button" data-inventory-owner="player" aria-pressed="true">JOGADOR</button>
+          <button class="inventory-tab" type="button" data-inventory-owner="alexia" aria-pressed="false">ALEXIA</button>
+        </nav>
+        <nav class="inventory-tabs" aria-label="Seções do inventário">
+          <button class="inventory-tab active" type="button" data-inventory-tab="items">ITENS</button>
+          <button class="inventory-tab" type="button" data-inventory-tab="clothing">VESTUÁRIO</button>
+        </nav>
+        <div id="inventory-items-view" class="inventory-view">
+          <div class="inventory-items-layout">
+            <aside class="inventory-backpack-panel">
+              <div class="inventory-backpack-visual" aria-hidden="true"><span></span><i></i></div>
+              <span class="inventory-panel-kicker">MOCHILA EQUIPADA</span>
+              <b id="inventory-backpack-name">SEM MOCHILA</b>
+              <small id="inventory-backpack-code">CAPACIDADE BASE</small>
+              <div class="inventory-capacity-readout">
+                <b id="inventory-backpack-capacity">12 ESPAÇOS</b>
+                <span id="inventory-backpack-weight">0 / 60 KG</span>
+              </div>
+              <div class="inventory-section-heading inventory-backpack-heading"><b>ESPAÇOS</b><span id="inventory-count">0 / 12</span></div>
+              <p class="inventory-note">A capacidade acompanha o modelo de mochila equipado.</p>
+            </aside>
+            <section class="inventory-items-panel">
+              <div class="inventory-section-heading"><b>ITENS ARMAZENADOS</b><span>TOQUE PARA SELECIONAR</span></div>
+              <div id="inventory-grid" class="inventory-grid"></div>
+              <div id="inventory-overflow-panel" class="inventory-overflow-panel hidden">
+                <div class="inventory-section-heading"><b>ARMAZENAMENTO TEMPORÁRIO</b><span><span id="inventory-overflow-count">0</span> ITENS</span></div>
+                <p>Itens preservados quando a mochila fica sem espaço. Toque para restaurar ou selecione equipamentos para equipar diretamente.</p>
+                <div id="inventory-overflow-grid" class="inventory-overflow-grid"></div>
+              </div>
+              <p class="inventory-note">Todos os tipos de item podem ser guardados. Itens compatíveis também podem ser equipados.</p>
+            </section>
+          </div>
+        </div>
+        <div id="inventory-clothing-view" class="inventory-view hidden">
+          <div class="inventory-section-heading"><b>ROUPAS E PROTEÇÃO</b><span>EQUIPAMENTO DO EXPLORADOR</span></div>
+          <div class="clothing-grid">
+            <button class="inventory-slot" type="button" data-slot="head"><span>CABEÇA</span><b>Vazio</b><small>VAZIO</small></button>
+            <button class="inventory-slot" type="button" data-slot="torso"><span>PEITORAL</span><b>Vazio</b><small>VAZIO</small></button>
+            <button class="inventory-slot" type="button" data-slot="hands"><span>LUVAS</span><b>Vazio</b><small>VAZIO</small></button>
+            <button class="inventory-slot" type="button" data-slot="legs"><span>CALÇAS</span><b>Vazio</b><small>VAZIO</small></button>
+            <button class="inventory-slot" type="button" data-slot="feet"><span>BOTAS</span><b>Vazio</b><small>VAZIO</small></button>
+            <button class="inventory-slot" type="button" data-slot="back"><span>COSTAS</span><b>Vazio</b><small>VAZIO</small></button>
+            <button class="inventory-slot weapon-inventory-slot" type="button" data-slot="weapon"><span>ARMA</span><b>Vazio</b><small>VAZIO · TOQUE PARA EQUIPAR</small></button>
+          </div>
+        </div>
+        <footer class="inventory-footer">
+          <div class="inventory-equipment-summary"><span>ACESSO RÁPIDO</span><b>Arma · Ferramenta · Máquina</b></div>
+          <button id="inventory-done-btn" class="inventory-done-btn" type="button">CONCLUÍDO</button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- CARREGAMENTO CINEMATOGRÁFICO COM PROGRESSO REAL -->
+    <div id="loading-screen" class="loading-screen hidden" aria-label="Inicializando Star Frontier">
+      <div class="loading-shell">
+        <header class="loading-topbar">
+          <div class="loading-brand-lockup">
+            <span class="loading-brand-mark" aria-hidden="true">SF</span>
+            <span><b>STAR FRONTIER</b><small>FLIGHT SYSTEMS / STARTUP SEQUENCE</small></span>
+          </div>
+          <div class="loading-top-status"><i></i> INICIALIZAÇÃO LOCAL</div>
+        </header>
+
+        <main class="loading-main">
+          <section class="loading-feature">
+            <div class="loading-slide-stage">
+              <article class="loading-slide is-active" data-startup-slide data-scene="earth" data-eyebrow="TERRA / 01" data-title-primary="Um mundo" data-title-accent="para explorar." data-description="A Terra é o primeiro grande destino. Observe seus continentes, oceanos e regiões de exploração." aria-hidden="false">
+                <div class="loading-scene-stars" aria-hidden="true"></div>
+                <div class="loading-scene-earth" aria-hidden="true"></div>
+                <div class="loading-scene-orbit" aria-hidden="true"></div>
+                <div class="loading-scene-moon" aria-hidden="true"></div>
+                <div class="loading-scene-label"><span>PLANETA AZUL</span><b>01</b></div>
+              </article>
+              <article class="loading-slide" data-startup-slide data-scene="aurora" data-eyebrow="AURORA-7 / 02" data-title-primary="Sua nave." data-title-accent="Sua base." data-description="Uma nave de exploração preparada para levar você entre mundos, sistemas e novas descobertas." aria-hidden="true">
+                <div class="loading-scene-stars" aria-hidden="true"></div>
+                <div class="loading-scene-nebula" aria-hidden="true"></div>
+                <div class="loading-scene-ship" aria-hidden="true"><i></i><b></b><span></span></div>
+                <div class="loading-scene-label"><span>AURORA-7 / EXPLORAÇÃO</span><b>02</b></div>
+              </article>
+              <article class="loading-slide" data-startup-slide data-scene="frontier" data-eyebrow="FRONTEIRA / 03" data-title-primary="O desconhecido" data-title-accent="chama." data-description="Cada rota abre novas possibilidades. Descubra sinais, lugares e histórias além do conhecido." aria-hidden="true">
+                <div class="loading-scene-stars" aria-hidden="true"></div>
+                <div class="loading-scene-gateway" aria-hidden="true"><i></i><b></b></div>
+                <div class="loading-scene-label"><span>ALÉM DO CONHECIDO</span><b>03</b></div>
+              </article>
+            </div>
+
+            <div class="loading-slide-copy">
+              <p id="loading-slide-eyebrow" class="loading-eyebrow">TERRA / 01 <span>·</span> TRANSMISSÃO DE BORDO</p>
+              <h1><span id="loading-slide-title-primary">Um mundo</span><br><em id="loading-slide-title-accent">para explorar.</em></h1>
+              <p id="loading-slide-description">A Terra é o primeiro grande destino. Observe seus continentes, oceanos e regiões de exploração.</p>
+            </div>
+            <div class="loading-slide-controls" aria-label="Selecionar apresentação">
+              <button type="button" data-startup-slide-select class="is-active" aria-label="Mostrar slide 1" aria-pressed="true"></button>
+              <button type="button" data-startup-slide-select aria-label="Mostrar slide 2" aria-pressed="false"></button>
+              <button type="button" data-startup-slide-select aria-label="Mostrar slide 3" aria-pressed="false"></button>
+            </div>
+          </section>
+
+          <aside class="loading-console" aria-label="Progresso da inicialização">
+            <div class="loading-console-heading"><span>SEQUÊNCIA DE BOOT</span><b id="loading-stage-counter">00 / 03</b></div>
+            <div class="loading-console-core" aria-hidden="true"><span class="loading-core-ring"></span><span class="loading-core-orbit"></span><b>SF</b></div>
+            <p class="loading-console-label">ETAPA ATUAL</p>
+            <h2 id="loading-stage-name">Aguardando inicialização</h2>
+            <p id="loading-status" class="loading-status" aria-live="polite">Preparando os sistemas de entrada...</p>
+            <div id="loading-progress" class="loading-progress" role="progressbar" aria-label="Progresso real da inicialização" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="loading-progress-fill" class="loading-progress-fill"></div>
+            </div>
+            <div class="loading-footer"><span>PROGRESSO CONCLUÍDO</span><b id="loading-progress-value">0%</b></div>
+            <div class="loading-stage-legend"><span><i></i> INTERFACE</span><span><i></i> DISPOSITIVO</span><span><i></i> CONTROLES</span></div>
+          </aside>
+        </main>
+
+        <footer class="loading-bottomline"><span>STAR FRONTIER <i>·</i> EXPLORAÇÃO SEM LIMITES</span><span>AGUARDE A PREPARAÇÃO DOS SISTEMAS</span></footer>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="ship-interface hidden">
+      <nav id="pilot-hud-profile-selector" class="pilot-hud-profile-selector" aria-label="Perfil de HUD da gameplay" data-hud-profile="all">
+        <button type="button" data-hud-gameplay-profile="flight" aria-pressed="true">VOO</button>
+        <button type="button" data-hud-gameplay-profile="navigation" aria-pressed="false">NAVEGAÇÃO</button>
+        <button type="button" data-hud-gameplay-profile="combat" aria-pressed="false">COMBATE</button>
+        <button type="button" data-hud-gameplay-profile="warp" aria-pressed="false">DOBRA</button>
+      </nav>
+
+      <section class="hud-card pilot-instruments" data-hud-editable="instruments" data-hud-scope="pilot" data-hud-profile="flight" aria-label="Instrumentos da nave">
+        <header class="instrument-header">
+          <b id="hud-user">PILOTO</b>
+          <div class="instrument-panel-actions" role="group" aria-label="Painéis de instrumentos">
+            <button type="button" class="instrument-panel-toggle" data-instrument-panel="systems" aria-controls="flight-systems-panel" aria-expanded="false">SISTEMAS</button>
+            <button type="button" class="instrument-panel-toggle" data-instrument-panel="altimeter" aria-controls="flight-altimeter-panel" aria-expanded="false">ALTITUDE</button>
+          </div>
+        </header>
+        <div id="flight-systems-panel" class="instrument-panel-content hidden" aria-hidden="true">
+          <div class="instrument-grid">
+            <div class="instrument" data-instrument="speed"><div class="instrument-readout"><span>VELOCIDADE (m/s)</span><b><span id="speed">0</span></b></div><div class="instrument-track"><i id="speed-bar"></i></div></div>
+            <div class="instrument" data-instrument="hull"><div class="instrument-readout"><span>CASCO</span><b><span id="hull">100</span>%</b></div><div class="instrument-track"><i id="hull-bar"></i></div></div>
+            <div class="instrument" data-instrument="shield"><div class="instrument-readout"><span>ESCUDO</span><b><span id="shield">100</span>%</b></div><div class="instrument-track"><i id="shield-bar"></i></div></div>
+            <div class="instrument" data-instrument="fuel"><div class="instrument-readout"><span id="fuel-type">COMBUSTÍVEL</span><b><span id="fuel">100</span>%</b></div><div class="instrument-track"><i id="fuel-bar"></i></div></div>
+          </div>
+          <div class="instrument-cargo">CARGA <b id="cargo">0</b></div>
+        </div>
+        <section id="flight-altimeter-panel" class="altimeter-instrument instrument-panel-content hidden" aria-label="Altímetro atmosférico" aria-hidden="true">
+          <header class="altimeter-header"><b>ALTÍMETRO ATMOSFÉRICO</b><span id="atmosphere-layer">TROPOSFERA</span></header>
+          <div class="altimeter-primary"><b id="altitude-msl">0 m</b><span>ALTITUDE MSL</span></div>
+          <div class="altimeter-details"><span>VELOCIDADE VERTICAL <b id="vertical-speed">0,0 m/s · NIVELADO</b></span><span>ALTURA DO TERRENO <b id="terrain-clearance">—</b></span></div>
+          <div class="atmosphere-scale" role="img" aria-label="Escala logarítmica das camadas atmosféricas, de 0 a 10.000 quilômetros">
+            <div class="atmosphere-scale-track"><i class="atmosphere-band troposphere-band"></i><i class="atmosphere-band stratosphere-band"></i><i class="atmosphere-band mesosphere-band"></i><i class="atmosphere-band thermosphere-band"></i><i class="atmosphere-band exosphere-band"></i><i class="ozone-band" aria-hidden="true"></i><i id="altitude-marker" class="altitude-marker"></i></div>
+            <div class="atmosphere-scale-labels"><span>0</span><span>12</span><span>50</span><span>85</span><span>600</span><span>10.000 km</span></div>
+            <div class="ozone-caption"><i></i><span>CAMADA DE OZÔNIO · 15–35 km</span><b id="ozone-status">FORA DA FAIXA</b></div>
+          </div>
+        </section>
+      </section>
+
+      <div class="hud-card right" data-hud-editable="credits" data-hud-scope="pilot" data-hud-profile="flight">
+        <span>Créditos: <b id="hud-credits">0</b></span>
+      </div>
+      <button id="game-menu-btn" data-hud-editable="pause" data-hud-scope="pilot" data-hud-profile="all" class="hud-menu pause-hud-button" type="button" aria-label="Pausar jogo">Ⅱ</button>
+      <section id="navigation-hud-panel" class="navigation-hud-panel" data-hud-editable="navigation-panel" data-hud-scope="pilot" data-hud-profile="navigation" aria-label="HUD de navegação">
+        <header><b>NAVEGAÇÃO</b><span>ORIENTAÇÃO TÁTICA</span></header>
+        <div class="navigation-readouts"><span>COORDENADAS <b id="navigation-coordinates">— / — / —</b></span><span>DISTÂNCIA <b id="navigation-distance">—</b></span><span>DIREÇÃO <b id="navigation-bearing">—</b></span></div>
+        <div id="navigation-map-reserved" class="navigation-map-reserved" data-navigation-sensor-map aria-label="Minimapa de contatos minerais"><span>AGUARDANDO SENSORES</span><small>ATIVE OS SENSORES DO DEFLETOR</small></div>
+        <button id="navigation-panel-open-btn" type="button" class="navigation-panel-open-btn">ABRIR PAINEL DE NAVEGAÇÃO</button>
+      </section>
+      <section id="navigation-full-panel" class="navigation-full-panel hidden" data-hud-profile="navigation" aria-label="Painel completo de navegação">
+        <header>
+          <div><b>PAINEL DE NAVEGAÇÃO</b><span>ORIENTAÇÃO, COORDENADAS E MARCADORES</span></div>
+          <button id="navigation-panel-close-btn" type="button">FECHAR</button>
+        </header>
+        <div class="navigation-full-readouts">
+          <span>COORDENADAS <b id="navigation-full-coordinates">— / — / —</b></span>
+          <span>DISTÂNCIA <b id="navigation-full-distance">SEM ALVO</b></span>
+          <span>DIREÇÃO <b id="navigation-full-bearing">—</b></span>
+        </div>
+        <div class="navigation-map-reserved navigation-full-map" data-navigation-sensor-map aria-label="Mapa de contatos minerais"><span>AGUARDANDO SENSORES</span><small>ATIVE OS SENSORES DO DEFLETOR</small></div>
+      </section>
+      <section id="warp-map-reserved" class="warp-map-reserved" data-hud-editable="warp-map" data-hud-scope="pilot" data-hud-profile="warp" aria-label="Área de navegação durante dobra">
+        <header><b>NAVEGAÇÃO DE DOBRA</b><span>REFERÊNCIA ESPACIAL</span></header>
+        <div class="navigation-map-reserved"><span>ÁREA DO MAPA</span><small>MESMA REGIÃO RESERVADA DO PERFIL DE NAVEGAÇÃO</small></div>
+      </section>
+    </div>
+
+
+
+    <!-- AVISOS E INTERAÇÕES -->
+    <div id="npc-bubble" class="npc-bubble hidden"></div>
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- CONTROLES DE VOO -->
+    <div id="flight-controls" class="ship-interface hidden" data-hud-profile="all">
+
+      <div id="aim-touch-area" data-hud-profile="flight combat" aria-label="Arraste para olhar ao redor"></div>
+      <div class="aim-stick-wrap" data-hud-editable="aim" data-hud-scope="pilot" data-hud-profile="flight combat">
+        <div class="control-label">MIRA</div>
+        <div id="aim-stick" class="stick aim-stick" aria-label="Joystick independente de mira">
+          <div class="knob"></div>
+        </div>
+      </div>
+
+      <!-- LADO ESQUERDO -->
+      <div class="control-side left-side" data-hud-editable="movement" data-hud-scope="pilot" data-hud-profile="flight">
+
+        <div class="control-label">MOVIMENTO DA NAVE</div>
+
+        <div id="move-stick" class="stick">
+          <div class="knob"></div>
+        </div>
+
+
+
+      </div>
+
+      <!-- LADO DIREITO -->
+      <div class="control-side right-side" data-hud-editable="commands" data-hud-scope="pilot" data-hud-profile="flight">
+
+        <div class="control-label">COMANDOS</div>
+
+
+        <div class="button-pair command-buttons">
+          <button id="interact-btn" data-pilot-size-button class="control-button" type="button">F INTERAGIR</button>
+        </div>
+
+        <div class="button-pair system-buttons">
+          <button id="mine-btn" class="control-button" type="button">⛏ MINERAR</button>
+          <button id="camera-btn" class="control-button" type="button">CÂMERA: 3ª PESSOA</button>
+        </div>
+
+        <div class="propulsion-slot">
+          <div class="propulsion-heading"><span>PROPULSORES PRINCIPAIS</span><b>m/s</b></div>
+          <div class="button-pair propulsion-buttons">
+            <button id="throttle-btn" data-pilot-size-button class="control-button" type="button" aria-label="Ativar propulsores principais">▲ PROPULSORES</button>
+            <button id="brake-btn" data-pilot-size-button class="control-button" type="button">▼ FREAR</button>
+          </div>
+        </div>
+
+        <div class="propulsion-slot maneuvering-slot">
+          <div class="propulsion-heading"><span>MANOBRADORES INFERIORES</span><b id="maneuvering-status">STANDBY</b></div>
+          <div class="button-pair propulsion-buttons">
+            <button id="maneuver-up-btn" class="control-button" type="button">↑ SUBIR</button>
+            <button id="maneuver-down-btn" class="control-button" type="button">↓ DESCER</button>
+          </div>
+          <div class="button-pair propulsion-buttons">
+            <button id="maneuver-left-btn" class="control-button" type="button">← ESQUERDA</button>
+            <button id="maneuver-right-btn" class="control-button" type="button">DIREITA →</button>
+          </div>
+        </div>
+
+        <button id="landing-gear-btn" class="control-button landing-button landing-gear-button gear-retracted" type="button" aria-pressed="false">
+          ◉ TREM RECOLHIDO · ABRIR
+        </button>
+        <button id="landing-btn" class="control-button landing-button" type="button">
+          ◉ POUSO
+        </button>
+
+      </div>
+
+      <section id="combat-weapon-controls" class="combat-weapon-controls" data-hud-editable="weapons" data-hud-scope="pilot" data-hud-profile="combat" aria-label="Armamentos">
+        <span class="control-label">ARMAMENTOS</span>
+        <button id="fire-btn" data-pilot-size-button class="control-button" type="button">◎ DISPARAR</button>
+        <div class="combat-target-readout"><span>ALVO SELECIONADO</span><b id="combat-target-name">SEM ALVO</b></div>
+        <div class="combat-status-readout">
+          <span>CASCO <b id="combat-hull">100%</b></span>
+          <span>ESCUDOS <b id="combat-shield">100%</b></span>
+        </div>
+      </section>
+
+      <section id="warp-profile-controls" class="warp-profile-controls" data-hud-editable="warp-propulsion" data-hud-scope="pilot" data-hud-profile="warp" aria-label="Propulsão de dobra">
+        <div class="warp-command-panel">
+            <div id="warp-stage-controls" class="warp-stage-controls" hidden aria-label="Estágios de dobra">
+              <button class="warp-stage-button" type="button" data-warp-stage="5" aria-label="Dobra 5">5</button>
+              <button class="warp-stage-button" type="button" data-warp-stage="4" aria-label="Dobra 4">4</button>
+              <button class="warp-stage-button" type="button" data-warp-stage="3" aria-label="Dobra 3">3</button>
+              <button class="warp-stage-button" type="button" data-warp-stage="2" aria-label="Dobra 2">2</button>
+              <button class="warp-stage-button" type="button" data-warp-stage="1" aria-label="Dobra 1">1</button>
+            </div>
+            <div class="warp-main-control">
+              <div class="propulsion-heading"><span>PROPULSÃO DE DOBRA</span><b id="warp-drive-level">DESATIVADA</b></div>
+              <div class="warp-telemetry-row">
+                <span>VELOCIDADE <b id="warp-speed-readout">0.0 c</b></span>
+                <span>DILÍTIO <b id="warp-dilithium-readout">100.00 u</b></span>
+                <span>CONSUMO ACUMULADO <b id="warp-core-consumption">0.00 u</b></span>
+                <span>ESTABILIDADE <b id="warp-stability-readout">—</b></span>
+              </div>
+              <button id="warp-drive-btn" class="control-button warp-drive-button" type="button" aria-pressed="false">⚡ ATIVAR DOBRA</button>
+            </div>
+          </div>
+      </section>
+
+    </div>
+
+    <button id="leave-pilot-btn" data-hud-profile="all" class="hud-menu hidden" type="button" aria-label="Sair do modo piloto">SAIR DO PILOTO</button>
+
+    <!-- DESTINO DE POUSO PREDEFINIDO -->
+    <div id="landing-modal" class="landing-modal hidden" aria-hidden="true">
+      <section class="landing-window" role="dialog" aria-modal="true" aria-labelledby="landing-title">
+        <header class="landing-header">
+          <div>
+            <span class="landing-kicker">NAVEGAÇÃO PLANETÁRIA</span>
+            <h2 id="landing-title">DESTINO DE POUSO</h2>
+          </div>
+          <button id="landing-close-btn" type="button" aria-label="Fechar destino">✕</button>
+        </header>
+        <article class="landing-site-card">
+          <b>SALAR DE UYUNI · BOLÍVIA</b>
+          <span>Referência GPS UY04 · WGS84</span>
+          <strong>20.211888829° S, 67.422529683° W</strong>
+          <span>Altitude de referência: 3.697,3 m</span>
+          <small>Local candidato. A base e a plataforma são referências visuais; relevo local, obstáculos, escala e corredor de aproximação ainda precisam ser validados antes de liberar o piloto automático.</small>
+        </article>
+        <p id="landing-status" class="landing-status">Destino disponível para seleção. Pouso automático ainda bloqueado para validação.</p>
+        <button id="landing-select-btn" class="primary landing-select-btn" type="button">MARCAR COMO DESTINO</button>
+      </section>
+    </div>
+
+    <!-- MENU DE PAUSA · AURORA OS EM TELA INTEIRA -->
+    <div id="game-menu-modal" class="modal pause-shell hidden" aria-hidden="true">
+      <section class="pause-os" aria-label="Menu de pausa da AURORA OS">
+        <header class="pause-topbar">
+          <div class="pause-brand">
+            <span class="management-os-mark">A7</span>
+            <span><b>AURORA OS</b><small>MENU DE PAUSA · SESSÃO DE EXPLORAÇÃO</small></span>
+          </div>
+          <div class="pause-top-status"><i></i> SESSÃO PAUSADA</div>
+        </header>
+
+        <div class="pause-os-body">
+          <aside id="pause-menu-actions" class="pause-sidebar" aria-label="Aplicativos e ações da pausa">
+            <div class="pause-sidebar-heading">APLICATIVOS</div>
+            <button id="pause-overview-btn" class="pause-nav-link is-selected" type="button" aria-pressed="true"><span>▦</span><b>Visão geral</b></button>
+            <button id="pause-settings-btn" class="pause-nav-link" type="button" aria-pressed="false"><span>⚙</span><b>Configurações</b></button>
+            <button id="pause-memory-btn" class="pause-nav-link" type="button" aria-pressed="false"><span>▤</span><b>Gerenciamento de memória</b></button>
+            <button id="edit-character-hud-btn" class="pause-nav-link" type="button" aria-pressed="false"><span>⌗</span><b>Editor de HUD</b></button>
+            <div class="pause-sidebar-actions">
+              <button id="resume-btn" class="pause-resume-button" type="button">RETOMAR EXPLORAÇÃO</button>
+              <button id="return-menu-btn" class="pause-return-button" type="button">VOLTAR AO MENU</button>
+            </div>
+          </aside>
+
+          <main class="pause-content" aria-live="polite">
+            <section id="pause-overview-panel" class="pause-view" aria-label="Visão geral da sessão">
+              <div class="pause-page-heading">
+                <div><span class="pause-eyebrow">AURORA OS / SESSÃO ATIVA</span><h2>Visão geral</h2><p>Estado atual do personagem, ambiente e nave.</p></div>
+                <span class="pause-page-chip">PAUSADO</span>
+              </div>
+              <section id="pause-session-overview" class="pause-session-overview" aria-label="Estado atual da exploração">
+                <div><small>PERSONAGEM</small><b id="pause-session-character">Explorador</b><span id="pause-session-captain">Perfil local</span></div>
+                <div><small>AMBIENTE ATUAL</small><b id="pause-session-environment">Aurora-7 · Deck 1</b></div>
+                <div><small>MODO</small><b id="pause-session-mode">A pé</b></div>
+                <div><small>NAVE ATIVA</small><b id="pause-session-ship">Aurora-7</b></div>
+              </section>
+              <p class="pause-overview-note">A sessão está pausada. Selecione uma seção na barra lateral para consultar ou ajustar os recursos disponíveis.</p>
+            </section>
+
+            <section id="pause-settings-panel" class="pause-view pause-settings-panel hidden" aria-label="Configurações do jogo">
+              <div class="pause-page-heading">
+                <div><span class="pause-eyebrow">AURORA OS / PREFERÊNCIAS</span><h2>Configurações</h2><p>Ajustes de gráficos, câmera e tempo astronômico.</p></div>
+              </div>
+              <div class="field-row">
+                <label for="pause-quality">Qualidade gráfica</label>
+                <select id="pause-quality">
+                  <option value="Suave">Suave</option>
+                  <option value="Padrão">Padrão</option>
+                  <option value="Alto">Alto</option>
+                  <option value="Ultra">Ultra</option>
+                </select>
+              </div>
+              <small>Os perfis ajustam a resolução de renderização e a filtragem das texturas.</small>
+              <div class="field-row">
+                <label for="pause-sens">Sensibilidade da câmera <output id="pause-sens-value">1,0</output></label>
+                <input id="pause-sens" type="range" min=".5" max="2" step=".1" value="1">
+              </div>
+              <div class="field-row">
+                <label for="pause-camera-height">Altura da câmera de exploração <output id="pause-camera-height-value">1,78</output></label>
+                <input id="pause-camera-height" type="range" min="1.4" max="2.3" step=".02" value="1.78">
+              </div>
+              <div class="field-row">
+                <label for="pause-camera-distance">Distância da câmera de exploração <output id="pause-camera-distance-value">3,65</output></label>
+                <input id="pause-camera-distance" type="range" min="2.6" max="5" step=".05" value="3.65">
+              </div>
+              <div class="field-row">
+                <label for="pause-time-scale">Velocidade do tempo astronômico</label>
+                <select id="pause-time-scale">
+                  <option value="1">1× · Normal</option>
+                  <option value="10">10×</option>
+                  <option value="60">60×</option>
+                  <option value="300">300×</option>
+                </select>
+              </div>
+              <small>Altera somente a evolução do tempo astronômico; não acelera a física da nave nem do personagem.</small>
+              <p class="settings-performance-readout">Desempenho: <b id="pause-fps-value">--</b> FPS (última leitura)</p>
+              <button id="pause-settings-back-btn" class="pause-back-button" type="button">← VISÃO GERAL</button>
+            </section>
+
+            <section id="pause-memory-panel" class="pause-view pause-memory-panel hidden" aria-label="Gerenciamento de memória">
+              <div class="pause-page-heading">
+                <div><span class="pause-eyebrow">AURORA OS / RUNTIME</span><h2>Gerenciamento de memória</h2><p>Monitoramento automático dos recursos da sessão.</p></div>
+                <b id="pause-memory-state">AUTOMÁTICO</b>
+              </div>
+              <div class="pause-memory-grid">
+                <div><small>FPS</small><b id="pause-memory-fps">--</b></div>
+                <div><small>TEMPO DE QUADRO</small><b id="pause-memory-frame-time">--</b></div>
+                <div><small>GEOMETRIAS GPU</small><b id="pause-memory-geometries">--</b></div>
+                <div><small>TEXTURAS GPU</small><b id="pause-memory-textures">--</b></div>
+                <div><small>OBJETOS / MALHAS</small><b id="pause-memory-objects">--</b></div>
+                <div><small>TILES ATIVOS / LIMITE</small><b id="pause-memory-tiles">--</b></div>
+                <div><small>DEM EM CACHE / LIMITE</small><b id="pause-memory-dem">--</b></div>
+                <div><small>HEAP JAVASCRIPT</small><b id="pause-memory-heap">Não disponível</b></div>
+              </div>
+              <p id="pause-memory-profile">Perfil gráfico · nível adaptativo</p>
+              <small id="pause-memory-queues">As filas serão exibidas quando o mundo estiver carregado.</small>
+              <p class="pause-memory-note">A gestão é automática durante a gameplay. Recursos ainda usados pela nave, pelo personagem ou pela região ativa não são descartados para liberar memória.</p>
+              <button id="pause-memory-back-btn" class="pause-back-button" type="button">← VISÃO GERAL</button>
+            </section>
+          </main>
+        </div>
+
+        <footer class="pause-taskbar">
+          <span><i></i> STAR FRONTIER</span>
+          <span>AURORA OS <small>PAUSE MANAGEMENT</small></span>
+        </footer>
+      </section>
+    </div>
+
+    <!-- Editor único com perfis independentes para personagem e piloto -->
+    <div id="character-hud-editor" class="character-hud-editor hidden" aria-hidden="true">
+      <div class="character-hud-editor-panel">
+        <b>EDITOR DE HUD</b>
+        <div class="hud-editor-tabs" role="group" aria-label="Escolher HUD para editar">
+          <button id="hud-editor-character-tab" class="active" type="button" data-hud-editor-target="character">HUD DE EXPLORAÇÃO</button>
+          <button id="hud-editor-pilot-tab" type="button" data-hud-editor-target="pilot">HUD DE PILOTAGEM</button>
+        </div>
+        <span id="hud-editor-hint">Arraste os elementos do HUD para ajustar suas posições.</span>
+        <div id="pilot-hud-profile-tabs" class="pilot-hud-profile-tabs hidden" role="group" aria-label="Perfil de piloto para editar">
+          <button type="button" data-hud-editor-profile="flight" aria-pressed="true">VOO</button>
+          <button type="button" data-hud-editor-profile="navigation" aria-pressed="false">NAVEGAÇÃO</button>
+          <button type="button" data-hud-editor-profile="combat" aria-pressed="false">COMBATE</button>
+          <button type="button" data-hud-editor-profile="warp" aria-pressed="false">DOBRA</button>
+        </div>
+        <div id="pilot-hud-size-controls" class="pilot-hud-size-controls hidden">
+          <label for="pilot-hud-button-width">LARGURA DOS BOTÕES <output id="pilot-hud-button-width-value">112 px</output></label>
+          <input id="pilot-hud-button-width" type="range" min="82" max="180" step="2" value="112">
+          <label for="pilot-hud-button-height">ALTURA DOS BOTÕES <output id="pilot-hud-button-height-value">52 px</output></label>
+          <input id="pilot-hud-button-height" type="range" min="40" max="88" step="2" value="52">
+          <small>Aplica somente a DISPARAR, INTERAGIR, PROPULSORES e FREAR.</small>
+        </div>
+        <div class="character-hud-editor-actions">
+          <button id="character-hud-reset-btn" type="button">PADRÃO</button>
+          <button id="character-hud-cancel-btn" type="button">CANCELAR</button>
+          <button id="character-hud-save-btn" type="button">SALVAR</button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- MOTOR PRINCIPAL -->
   <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/os/auroraOS.js"></script>
+
 </body>
 </html>
