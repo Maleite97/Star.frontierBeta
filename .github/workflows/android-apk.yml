@@ -222,7 +222,7 @@ jobs:
       - name: Compile Dilithium Refinery C++ kernel when its source is present
         run: |
           if [ -f src/ships/systems/dilithiumRefineryKernel.cpp ]; then
-            bash scripts/build-refinery-wasm.sh
+            npm run build:refinery:wasm
           else
             echo "::notice::Refinery C++ source is not present; skipping optional kernel."
           fi
