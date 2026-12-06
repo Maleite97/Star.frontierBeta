@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - integration/consolidated-beta-2026-12
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
       - feature/planetary-transport-terrain-reference-cores
@@ -78,6 +79,7 @@ on:
       - feature/dilithium-inventory-refinery-transfer
       - feature/refinery-hologram-console-interaction
       - main
+      - integration/consolidated-beta-2026-12
       - fix/aurora-decks-1-3-unified-floor-geometry
       - feature/aurora-interior-wall-lighting-controls
       - feature/earth-scale-mineral-field-labels-2026-11-22
@@ -202,13 +204,29 @@ jobs:
       - name: Prepare NOAA ETOPO terrain data
         run: npm run prepare:earth:etopo --if-present
 
-      - name: Compile Earth C++ kernel to WebAssembly
-        run: npm run build:earth:wasm --if-present
+      - name: Compile Earth C++ kernel to WebAssembly when its source is present
+        run: |
+          if [ -f src/world/earth/wasm/earthKernel.cpp ]; then
+            npm run build:earth:wasm
+          else
+            echo "::notice::Earth C++ source is not part of the current Beta extraction batch; skipping optional kernel."
+          fi
 
-      - name: Compile Ship C++ orbital kernel to WebAssembly
-        run: npm run build:ship:wasm --if-present
-      - name: Compile Dilithium Refinery C++ kernel to WebAssembly
-        run: bash scripts/build-refinery-wasm.sh
+      - name: Compile Ship C++ orbital kernel to WebAssembly when its source is present
+        run: |
+          if [ -f src/ships/flight/shipFlightKernel.cpp ]; then
+            npm run build:ship:wasm
+          else
+            echo "::notice::Ship flight C++ source is not part of the current Beta extraction batch; skipping optional kernel."
+          fi
+
+      - name: Compile Dilithium Refinery C++ kernel when its source is present
+        run: |
+          if [ -f src/ships/systems/dilithiumRefineryKernel.cpp ]; then
+            bash scripts/build-refinery-wasm.sh
+          else
+            echo "::notice::Refinery C++ source is not present; skipping optional kernel."
+          fi
 
       - name: Compile shared C++ gravity kernel to WebAssembly
         run: npm run build:gravity:wasm --if-present
