@@ -1,0 +1,68 @@
+name: Procedural world foundations
+
+on:
+  pull_request:
+    branches-ignore:
+      - main
+      - feature/alexia-chat-core
+      - feature/core-runtime-foundation
+      - feature/refinery-core-energy-final-validation
+      - feature/dilithium-inventory-refinery-transfer
+      - feature/refinery-hologram-console-interaction
+      - fix/aurora-decks-1-3-unified-floor-geometry
+      - feature/aurora-interior-wall-lighting-controls
+      - feature/earth-scale-mineral-field-labels-2026-11-22
+      - architecture/modules-skeleton
+      - integration/threejs-recovery
+      - feature/earth-procedural-lod
+      - feature/character-human-model-animation
+      - feature/startup-loading-login-flow
+      - feature/engineering-warp-core-foundation
+      - fix/character-hud-startup-layout
+      - feature/earth-regional-quadtree-dem-2026-11-22
+      - fix/earth-collision-elevator-landing-controls-2026-11-22
+      - feature/earth-blue-marble-visual-runtime-2026-11-22
+      - feature/central-physical-scale-2026-11-22
+      - feat/earth-global-gravity-rotation
+      - feature/lunar-world-core-2026-11-23
+      - feature/alexia-positronic-activation-diagnostics
+      - feature/alexia-positronic-memory-cpp
+      - feature/alexia-positronic-console-gameplay-integration
+      - feature/alexia-positronic-interaction-proximity
+      - feature/alexia-positronic-gameplay
+      - feature/character-manager-persistence
+      - feature/character-roster-aurora-os
+      - feature/character-actor-session-runtime
+      - feature/character-presentation-profiles
+      - feature/character-inventory-profiles
+      - feature/alexia-embodied-awareness
+      - feature/entity-registry-session-isolation-nameplates
+    paths:
+      - "src/ships/procedural/**"
+      - "src/ships/ownership/**"
+      - "src/os/auroraOS.js"
+      - "src/core/state.js"
+      - "src/core/storage.js"
+      - "src/world/gameWorld.js"
+      - "scripts/fetch-jau-osm.mjs"
+      - "scripts/*.test.js"
+      - "package.json"
+      - ".github/workflows/procedural-world-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Testes unitários
+        run: npm test
+      - name: Build web/Android assets
+        run: npm run build
