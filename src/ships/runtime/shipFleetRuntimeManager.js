@@ -72,11 +72,12 @@ export function createShipFleetRuntimeManager({
       throw new TypeError('A nave existente precisa ser um objeto Three.js válido.');
     }
 
+    const previous = locator.get(identity.shipId, identity.ownerId);
     const entry = locator.register(identity, object);
     try {
       attach(entry.object);
     } catch (error) {
-      locator.unregister(identity.shipId, identity.ownerId);
+      if (!previous) locator.unregister(identity.shipId, identity.ownerId);
       throw error;
     }
     managed.set(keyOf(identity), {
@@ -91,7 +92,7 @@ export function createShipFleetRuntimeManager({
     const identity = identityOf(record);
     const key = keyOf(identity);
     const known = managed.get(key);
-    const existing = locator.get(identity.shipId, identity.ownerId);
+    let existing = locator.get(identity.shipId, identity.ownerId);
 
     if (existing?.object?.isObject3D) {
       const signature = designSignature(record);
@@ -101,8 +102,11 @@ export function createShipFleetRuntimeManager({
         // was parked in the menu. Rebuild only manager-owned procedural models.
         if (existing.object.parent === scene) scene.remove(existing.object);
         locator.unregister(identity.shipId, identity.ownerId);
-        disposeShipObject(existing.object);
+        try { disposeShipObject(existing.object); } catch (error) {
+          console.warn('Falha ao liberar versão anterior do projeto:', error);
+        }
         managed.delete(key);
+        existing = null;
       } else {
         attach(existing.object);
         managed.set(key, {
