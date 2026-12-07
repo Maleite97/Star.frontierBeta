@@ -344,16 +344,11 @@ export async function createGameWorld({
     initialHeight: 8.91,
     audio: false
   });
-  playerCharacterActor.initialize();
   const characterModel = playerCharacterActor.model;
   const characterAnimator = playerCharacterActor.animator;
   const characterWeaponController = playerCharacterActor.weapon;
   const characterPhysics = playerCharacterActor.physics;
-  characterModel.group.position.set(0, 8.91, -18);
-  characterModel.group.rotation.y = characterYaw;
-  shipVisual.add(characterModel.group);
-  characterCore.setGrounded(true);
-  characterAnimator.play('idle');
+  // O Character Runtime Manager inicializa, posiciona e integra o ator no mundo.
 
   // O segundo ator é o corpo físico da Alexia. Seu core é independente do jogador;
   // a IA permanece única e será injetada pelo Runtime via Ship Computer.
@@ -365,9 +360,7 @@ export async function createGameWorld({
   });
   alexiaCharacter.group.userData.positronicKernel = positronicKernel;
   alexiaCharacter.group.name = 'alexia-character-root';
-  alexiaCharacter.group.position.set(2.35, 8.91, -18);
-  alexiaCharacter.group.rotation.y = characterYaw + Math.PI / 2;
-  shipVisual.add(alexiaCharacter.group);
+  // O corpo de Alexia será preparado e posicionado pelo mesmo gerenciador.
 
   const orbitSystem = createOrbitSystem({
     center: EARTH_WORLD_CENTER,
