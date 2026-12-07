@@ -65,6 +65,31 @@ test('texto, voz, reconhecimento e comandos autorizados são encaminhados ao pro
   assert.deepEqual(calls.slice(0, 8).map(call => call[0]), ['text', 'voice', 'voice-start', 'authorized', 'learn', 'knowledge', 'memory-add', 'memory-recall']);
 });
 
+test('adapter encaminha pedidos físicos da IA ao Character Runtime sem vinculá-los ao Ship Computer', () => {
+  const { ai } = makeExistingAI();
+  ai.processMessage = () => ({
+    ok: true,
+    intent: 'crew-command',
+    crewCommand: { action: 'move', direction: 'forward', durationSeconds: 2 },
+    response: 'pedido'
+  });
+  const calls = [];
+  const controller = {
+    getSnapshot: () => ({ status: 'online' }),
+    move: request => { calls.push(request); return { accepted: true, direction: request.direction }; },
+    stop: () => ({ accepted: true })
+  };
+  const adapter = createAlexiaAIProviderAdapter({
+    getExistingAI: () => ai,
+    getCrewController: () => controller
+  });
+  assert.equal(adapter.initialize({ shipComputerAI: ai }).ok, true);
+  const result = adapter.processMessage('Alexia, caminhe para frente');
+  assert.equal(result.intent, 'crew-move');
+  assert.deepEqual(calls, [{ direction: 'forward', durationSeconds: 2 }]);
+  assert.equal('bindCrewController' in ai, false);
+});
+
 test('memória e histórico permanecem no mesmo banco original antes e depois do ciclo do gerenciador', async () => {
   const { ai, database } = makeExistingAI();
   const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
