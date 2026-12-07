@@ -1215,7 +1215,8 @@ async function startGame() {
                 initialHeight: playerCharacterModel?.group?.position?.y ?? 8.91,
                 audio: false
               });
-              actor.initialize();
+              // A criação do objeto pode ocorrer aqui, mas sua inicialização física
+              // é exclusiva do Character Runtime Manager.
               const source = playerCharacterModel?.group || characterModel?.group;
               const parent = source?.parent || (characterInWorldFrame ? scene : shipVisual) || scene;
               if (source) {
