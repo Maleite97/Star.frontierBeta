@@ -42,3 +42,11 @@ test('recusa identidade incompleta e duplicação de objeto para a mesma nave', 
   locator.register({ shipId: 'x', ownerId: 'Mateus' }, object3D());
   assert.throws(() => locator.register({ shipId: 'x', ownerId: 'Mateus' }, object3D()), /Já existe/);
 });
+
+test('chaves de identidade não colidem quando IDs contêm separadores', () => {
+  const locator = createShipRuntimeLocator();
+  const first = locator.register({ ownerId: 'owner::segment', shipId: 'ship' }, object3D());
+  const second = locator.register({ ownerId: 'owner', shipId: 'segment::ship' }, object3D());
+  assert.notEqual(first.object, second.object);
+  assert.equal(locator.size(), 2);
+});
