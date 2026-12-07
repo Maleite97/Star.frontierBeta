@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorldRuntimeSystem } from './worldSystem.js';
+import { createRuntimeBridge } from '../RuntimeBridge.js';
+import { createShipFleetRuntimeManager } from '../../../ships/runtime/shipFleetRuntimeManager.js';
+import { createShipRuntimeLocator } from '../../../ships/runtime/shipRuntimeLocator.js';
 
 test('reutiliza mundo existente e reativa serviços em cada sessão Runtime', async () => {
   const world = { scene: {} };
@@ -58,4 +61,64 @@ test('valida callbacks opcionais do ciclo de vida', () => {
     initializeWorld: async () => ({}),
     onWorldReady: true
   }), /onWorldReady precisa ser uma função/);
+});
+
+test('Runtime shutdown e reentrada preservam a mesma nave sem duplicá-la', async () => {
+  const scene = {
+    isObject3D: true,
+    children: [],
+    add(object) {
+      if (object.parent?.remove) object.parent.remove(object);
+      if (!this.children.includes(object)) this.children.push(object);
+      object.parent = this;
+    },
+    remove(object) {
+      this.children = this.children.filter(item => item !== object);
+      if (object.parent === this) object.parent = null;
+    }
+  };
+  const locator = createShipRuntimeLocator();
+  const fleet = createShipFleetRuntimeManager({
+    scene,
+    locator,
+    createShipObject: () => ({ isObject3D: true, parent: null, userData: {} })
+  });
+  let worldReady = false;
+  const world = { scene };
+  const kernel = {
+    status: 'stopped',
+    frameCount: 0,
+    elapsedSeconds: 0,
+    initialize() { this.status = 'ready'; return true; },
+    start() { this.status = 'running'; return true; },
+    pause() { this.status = 'paused'; return true; },
+    resume() { this.status = 'running'; return true; },
+    stop() { this.status = 'stopped'; return true; },
+    tick() { return 0; }
+  };
+  const bridge = createRuntimeBridge(kernel);
+  bridge.registerSystem('world', createWorldRuntimeSystem({
+    isReady: () => worldReady,
+    initializeWorld: async () => { worldReady = true; return world; },
+    onWorldReady: () => fleet.initialize(),
+    onShutdown: () => fleet.shutdown({ preserveInstances: true })
+  }));
+
+  await bridge.initialize();
+  const first = fleet.resolve({ id: 'aurora-7', ownerId: 'Mateus' });
+  await bridge.start();
+  await bridge.shutdown();
+  assert.equal(fleet.isInitialized(), false);
+  assert.equal(locator.size(), 1);
+  assert.equal(first.object.parent, scene);
+
+  await bridge.initialize();
+  assert.equal(fleet.isInitialized(), true);
+  const recovered = fleet.resolve({ id: 'aurora-7', ownerId: 'Mateus' });
+  assert.equal(recovered.object, first.object);
+  assert.equal(recovered.runtimeId, first.runtimeId);
+  assert.equal(scene.children.length, 1);
+  await bridge.shutdown();
+  await bridge.dispose();
+  fleet.dispose();
 });
