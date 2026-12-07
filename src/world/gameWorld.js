@@ -16,6 +16,7 @@ import { createExternalElevator } from '../ships/externalElevator.js';
 import { createExplorationShip } from '../ships/exploration.js';
 import { createProceduralShip } from '../ships/procedural/shipGenerator.js';
 import { createShipRuntimeLocator } from '../ships/runtime/shipRuntimeLocator.js';
+import { createShipFleetRuntimeManager } from '../ships/runtime/shipFleetRuntimeManager.js';
 import { createCharacterSystem } from '../character/index.js';
 import { loadGravityKernel } from '../physics/gravityKernel.js';
 import { loadPositronicKernel } from '../character/positronic/positronicKernel.js';
@@ -148,7 +149,27 @@ export async function createGameWorld({
   const ship = explorationShip.group;
   const shipRuntimeLocator = createShipRuntimeLocator();
   const runtimeOwnerId = String(state.shipOwnerId || state.user || 'local-player');
-  shipRuntimeLocator.register({ shipId: 'aurora-7', ownerId: runtimeOwnerId }, ship);
+  const shipFleetManager = createShipFleetRuntimeManager({
+    scene,
+    locator: shipRuntimeLocator,
+    createShipObject: record => {
+      const model = createProceduralShip({
+        THREE,
+        seed: record.seed,
+        classId: record.classId,
+        name: record.name,
+        design: record.design
+      });
+      model.position.set(
+        STATION_WORLD_POSITION[0] + 115,
+        STATION_WORLD_POSITION[1] + 24,
+        STATION_WORLD_POSITION[2] + 75
+      );
+      return model;
+    }
+  });
+  shipFleetManager.initialize();
+  shipFleetManager.registerExisting({ id: 'aurora-7', ownerId: runtimeOwnerId }, ship);
   const shipYaw = explorationShip.yaw;
   const shipPitch = explorationShip.pitch;
   const shipVisual = explorationShip.visual;
@@ -298,24 +319,8 @@ export async function createGameWorld({
   // O Runtime localiza projetos da frota pelo ID persistente. Naves procedurais
   // são instanciadas sob demanda e permanecem separadas do veículo de voo atual.
   function locateFleetShip(shipRecord) {
-    if (!shipRecord || typeof shipRecord.id !== 'string' ||
-        String(shipRecord.ownerId || '') !== runtimeOwnerId) return null;
-    return shipRuntimeLocator.locate(shipRecord, record => {
-      const model = createProceduralShip({
-        THREE,
-        seed: record.seed,
-        classId: record.classId,
-        name: record.name,
-        design: record.design
-      });
-      model.position.set(
-        STATION_WORLD_POSITION[0] + 115,
-        STATION_WORLD_POSITION[1] + 24,
-        STATION_WORLD_POSITION[2] + 75
-      );
-      scene.add(model);
-      return model;
-    });
+    if (!shipRecord || String(shipRecord.ownerId || '') !== runtimeOwnerId) return null;
+    return shipFleetManager.resolve(shipRecord);
   }
 
   await loadingStep(90, 'Integrando os quatro decks ao casco da nave...');
@@ -387,6 +392,7 @@ export async function createGameWorld({
     stationSystem,
     proceduralFleetPreview,
     shipRuntimeLocator,
+    shipFleetManager,
     locateFleetShip,
     proceduralShipFactory: options => createProceduralShip({ THREE, ...options }),
     shipFlightKernel,
