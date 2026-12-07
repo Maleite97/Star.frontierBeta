@@ -18,6 +18,15 @@ function keyOf({ shipId, ownerId }) {
   return JSON.stringify([ownerId, shipId]);
 }
 
+function designSignature(record) {
+  return JSON.stringify({
+    name: record.name ?? '',
+    classId: record.classId ?? 'scout',
+    seed: Number(record.seed) >>> 0,
+    design: record.design && typeof record.design === 'object' ? record.design : {}
+  });
+}
+
 export function createShipFleetRuntimeManager({
   scene,
   locator,
@@ -85,14 +94,26 @@ export function createShipFleetRuntimeManager({
     const existing = locator.get(identity.shipId, identity.ownerId);
 
     if (existing?.object?.isObject3D) {
-      attach(existing.object);
-      managed.set(key, {
-        identity,
-        object: existing.object,
-        owned: known?.object === existing.object ? known.owned : false,
-        status: 'deployed'
-      });
-      return { ...existing, status: 'deployed' };
+      const signature = designSignature(record);
+      const isManagedInstance = known?.owned && known.object === existing.object;
+      if (isManagedInstance && known.signature !== signature) {
+        // The shipyard may have saved a new design while this runtime instance
+        // was parked in the menu. Rebuild only manager-owned procedural models.
+        if (existing.object.parent === scene) scene.remove(existing.object);
+        locator.unregister(identity.shipId, identity.ownerId);
+        disposeShipObject(existing.object);
+        managed.delete(key);
+      } else {
+        attach(existing.object);
+        managed.set(key, {
+          identity,
+          object: existing.object,
+          owned: isManagedInstance,
+          signature: isManagedInstance ? known.signature : undefined,
+          status: 'deployed'
+        });
+        return { ...existing, status: 'deployed' };
+      }
     }
 
     // A stale locator entry must not block recovery with a valid new instance.
@@ -132,7 +153,13 @@ export function createShipFleetRuntimeManager({
       throw error;
     }
 
-    managed.set(key, { identity, object: entry.object, owned: true, status: 'deployed' });
+    managed.set(key, {
+      identity,
+      object: entry.object,
+      owned: true,
+      signature: designSignature(normalizedRecord),
+      status: 'deployed'
+    });
     return { ...entry, status: 'deployed' };
   }
 
