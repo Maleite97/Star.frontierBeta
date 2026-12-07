@@ -38,12 +38,18 @@ test('reutiliza mundo existente e reativa serviços em cada sessão Runtime', as
   assert.equal(entityRegistrations, 2);
 });
 
-test('falha explicitamente se o inicializador não retornar um mundo', async () => {
+test('mantém compatibilidade com mundo já pronto sem referência retornada', async () => {
+  let registrations = 0;
+  let readyCallbacks = 0;
   const system = createWorldRuntimeSystem({
-    isReady: () => false,
-    initializeWorld: async () => null
+    isReady: () => true,
+    initializeWorld: async () => { throw new Error('não deve reconstruir'); },
+    onWorldReady: () => { readyCallbacks += 1; },
+    registerEntities: () => { registrations += 1; }
   });
-  await assert.rejects(() => system.initialize({}), /não retornou um contexto válido/);
+  await system.initialize({});
+  assert.equal(registrations, 1);
+  assert.equal(readyCallbacks, 0);
 });
 
 test('valida callbacks opcionais do ciclo de vida', () => {
