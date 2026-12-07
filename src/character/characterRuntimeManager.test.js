@@ -107,3 +107,30 @@ test('não desativa o ator atual quando o próximo perfil não pode ser preparad
   assert.equal(runtime.getActiveProfile().id, first.id);
   runtime.shutdown();
 });
+
+
+test('persiste a sessão do personagem anterior e restaura a sessão do próximo', () => {
+  const first = { id: 'player-primary', name: 'Max', data: {} };
+  const second = { id: 'alexia-crew', name: 'Alexia', data: { session: { position: { x: 4, y: 2, z: -8 } } } };
+  const manager = createManager([first, second], first.id);
+  const actors = { [first.id]: { id: 'max' }, [second.id]: { id: 'alexia' } };
+  const documentRef = createDocumentMock();
+  const restored = [];
+  const runtime = createCharacterRuntimeManager({
+    manager,
+    documentRef,
+    resolveActor: profile => actors[profile.id],
+    captureSession: actor => ({ actorId: actor.id, saved: true }),
+    restoreSession: (actor, session) => restored.push([actor.id, session])
+  });
+
+  runtime.initialize();
+  assert.equal(documentRef.dispatch('starfrontier:character-selected', { profile: second }), true);
+  assert.deepEqual(manager.get(first.id).data.session, { actorId: 'max', saved: true });
+  assert.deepEqual(restored, [
+    ['max', null],
+    ['alexia', { position: { x: 4, y: 2, z: -8 } }]
+  ]);
+  runtime.shutdown();
+  assert.deepEqual(manager.get(second.id).data.session, { actorId: 'alexia', saved: true });
+});
