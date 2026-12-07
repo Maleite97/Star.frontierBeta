@@ -179,26 +179,23 @@ test('a Alexia não executa alterações de sistemas sem autorização operacion
 });
 
 
-test('chat da Alexia encaminha comandos curtos ao corpo físico sem criar outro núcleo de IA', () => {
+test('Ship Computer AI emite pedidos de ação sem reter controladores ou estado físico', () => {
   const computer = createShipComputer();
   computer.boot();
-  const calls = [];
-  const controller = {
-    getSnapshot: () => ({ id: 'character:alexia', status: 'online' }),
-    move: request => { calls.push(['move', request]); return { accepted: true, direction: request.direction }; },
-    stop: () => { calls.push(['stop']); return { accepted: true, moving: false }; }
-  };
 
-  assert.equal(computer.onboardAI.bindCrewController(controller).connected, true);
   const movement = computer.onboardAI.processMessage('Alexia, caminhe para frente');
-  assert.equal(movement.intent, 'crew-move');
-  assert.equal(movement.result.direction, 'forward');
-  assert.deepEqual(calls[0], ['move', { direction: 'forward', durationSeconds: 2 }]);
+  assert.equal(movement.intent, 'crew-command');
+  assert.deepEqual(movement.crewCommand, { action: 'move', direction: 'forward', durationSeconds: 2 });
 
   const stopped = computer.onboardAI.processMessage('Alexia, pare');
-  assert.equal(stopped.intent, 'crew-stop');
-  assert.deepEqual(calls[1], ['stop']);
-  assert.equal(computer.onboardAI.snapshot().crew.status, 'online');
+  assert.equal(stopped.intent, 'crew-command');
+  assert.deepEqual(stopped.crewCommand, { action: 'stop' });
+
+  const status = computer.onboardAI.processMessage('Alexia, como você está?');
+  assert.equal(status.intent, 'crew-command');
+  assert.deepEqual(status.crewCommand, { action: 'status' });
+  assert.equal('bindCrewController' in computer.onboardAI, false);
+  assert.equal('crew' in computer.onboardAI.snapshot(), false);
 });
 
 
@@ -272,33 +269,12 @@ test('núcleo conecta o índice de memória C++/WASM e usa a indexação durante
 });
 
 
-test('Alexia consulta o estado do próprio corpo e respeita o controle manual do jogador', () => {
+test('Ship Computer mantém conversação e transforma perguntas físicas em pedidos desacoplados', () => {
   const computer = createShipComputer();
   computer.boot();
-  const crew = {
-    id: 'character:alexia',
-    status: 'online',
-    moving: false,
-    playerControlled: true,
-    position: { x: 12.4, y: 8.9, z: -31.2 },
-    character: { health: 82, stamina: 67, mode: 'on-foot', grounded: true }
-  };
-  computer.onboardAI.bindCrewController({
-    getSnapshot: () => crew,
-    move: () => ({ accepted: false, reason: 'player-control-active' }),
-    stop: () => ({ accepted: true, moving: false })
-  });
-
   const status = computer.onboardAI.processMessage('Alexia, como você está?');
   assert.equal(status.ok, true);
-  assert.equal(status.intent, 'crew-status');
-  assert.match(status.response, /controle manual do jogador/i);
-  assert.match(status.response, /integridade 82%/i);
-  assert.match(status.response, /reserva física 67%/i);
-  assert.match(status.response, /X 12\.4, Y 8\.9, Z -31\.2/);
-
-  const movement = computer.onboardAI.processMessage('Alexia, caminhe para frente');
-  assert.equal(movement.ok, true);
-  assert.equal(movement.intent, 'crew-move-paused');
-  assert.equal(movement.result.reason, 'player-control-active');
+  assert.equal(status.intent, 'crew-command');
+  assert.deepEqual(status.crewCommand, { action: 'status' });
+  assert.match(status.response, /consultar meu estado físico/i);
 });
