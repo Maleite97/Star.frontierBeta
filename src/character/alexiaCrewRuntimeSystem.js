@@ -173,7 +173,9 @@ export function createAlexiaCrewRuntimeSystem({
     priority: 40,
     getController: () => crewController,
     initialize(context = {}) {
-      actor = characterRuntimeManager?.prepareProfile?.('alexia-crew') || getActor();
+      actor = characterRuntimeManager
+        ? characterRuntimeManager.prepareProfile?.('alexia-crew') || null
+        : getActor();
       ai = context.shipComputerAI || null;
       if (!actor) {
         context.alexiaCrew = { id: 'character:alexia', status: 'offline', moving: false };
