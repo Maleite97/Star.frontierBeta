@@ -69,12 +69,17 @@ export function createCharacterActorRuntimeSystem({
     if (!initialized) return;
     persistSession(activeProfile, activeActor);
     if (activeActor && activeProfile) onDeactivate(activeActor, activeProfile, null);
-    onDispose();
     documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
     activeProfile = null;
     activeActor = null;
     initialized = false;
     transitioning = false;
+  }
+
+  function dispose() {
+    if (!initialized) return;
+    shutdown();
+    onDispose();
   }
 
   return {
@@ -98,6 +103,6 @@ export function createCharacterActorRuntimeSystem({
       return persistSession(activeProfile, activeActor);
     },
     shutdown,
-    dispose: shutdown
+    dispose
   };
 }
