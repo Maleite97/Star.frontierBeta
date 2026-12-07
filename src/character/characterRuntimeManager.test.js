@@ -68,6 +68,42 @@ test('bloqueia a inicialização da gameplay quando o ator não fica pronto', ()
   assert.equal(runtime.getActiveActor(), null);
 });
 
+test('prepara um perfil inativo sem ativá-lo e restaura sua sessão sob autoridade do Runtime', () => {
+  const calls = [];
+  const profiles = [
+    { id: 'max', name: 'Max', data: {} },
+    { id: 'alexia-crew', name: 'Alexia', data: { session: { marker: 'saved-session' } } }
+  ];
+  const manager = {
+    getActive: () => profiles[0],
+    get: id => profiles.find(profile => profile.id === id) || null,
+    update() {},
+    on() {},
+    updateListener() {}
+  };
+  const actors = new Map(profiles.map(profile => [profile.id, {
+    initialize() { calls.push(['initialize', profile.id]); },
+    core: { snapshot: () => ({ initialized: true }) }
+  }]));
+  const runtime = createCharacterRuntimeManager({
+    manager,
+    resolveActor: profile => actors.get(profile.id),
+    restoreSession: (actor, session, profile) => calls.push(['restore', profile.id, session?.marker || null])
+  });
+  runtime.initialize();
+  const alexia = runtime.prepareProfile('alexia-crew');
+  assert.equal(alexia, actors.get('alexia-crew'));
+  assert.equal(runtime.getSnapshot().activeProfileId, 'max');
+  assert.deepEqual(calls, [
+    ['initialize', 'max'],
+    ['initialize', 'alexia-crew'],
+    ['restore', 'alexia-crew', 'saved-session']
+  ]);
+  assert.equal(runtime.prepareProfile('alexia-crew'), alexia);
+  assert.equal(calls.filter(call => call[0] === 'initialize' && call[1] === 'alexia-crew').length, 1);
+  runtime.shutdown();
+});
+
 test('remove o listener no shutdown e aceita uma nova sessão do Runtime', () => {
   const profile = { id: 'player-primary', name: 'Max', data: {} };
   const actor = { id: 'max' };
