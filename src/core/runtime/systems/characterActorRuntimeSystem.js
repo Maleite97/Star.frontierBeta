@@ -65,6 +65,18 @@ export function createCharacterActorRuntimeSystem({
     if (profile && !activate(profile)) event.preventDefault?.();
   }
 
+  function shutdown() {
+    if (!initialized) return;
+    persistSession(activeProfile, activeActor);
+    if (activeActor && activeProfile) onDeactivate(activeActor, activeProfile, null);
+    onDispose();
+    documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
+    activeProfile = null;
+    activeActor = null;
+    initialized = false;
+    transitioning = false;
+  }
+
   return {
     priority: 25,
     initialize() {
@@ -85,15 +97,7 @@ export function createCharacterActorRuntimeSystem({
     captureActiveSession() {
       return persistSession(activeProfile, activeActor);
     },
-    dispose() {
-      if (!initialized) return;
-      persistSession(activeProfile, activeActor);
-      if (activeActor && activeProfile) onDeactivate(activeActor, activeProfile, null);
-      onDispose();
-      documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
-      activeProfile = null;
-      activeActor = null;
-      initialized = false;
-    }
+    shutdown,
+    dispose: shutdown
   };
 }
