@@ -129,6 +129,33 @@ test('desligar o Ship Computer não interrompe nem descarta o personagem físico
   assert.equal(controller.getSnapshot().status, 'online');
 });
 
+test('adapter consulta estado físico pelo subsistema de personagens sem expor ator ao Ship Computer', () => {
+  const { ai } = makeExistingAI();
+  ai.processMessage = () => ({
+    ok: true, intent: 'crew-command', crewCommand: { action: 'status' }, response: 'consulta'
+  });
+  const controller = {
+    getSnapshot: () => ({
+      status: 'online', playerControlled: true,
+      position: { x: 12.4, y: 8.9, z: -31.2 },
+      character: { health: 82, stamina: 67, mode: 'on-foot', grounded: true }
+    }),
+    move: () => ({ accepted: false, reason: 'player-control-active' }),
+    stop: () => ({ accepted: false, reason: 'player-control-active' })
+  };
+  const adapter = createAlexiaAIProviderAdapter({
+    getExistingAI: () => ai,
+    getCrewController: () => controller
+  });
+  assert.equal(adapter.initialize({ shipComputerAI: ai }).ok, true);
+  const result = adapter.processMessage('Alexia, como você está?');
+  assert.equal(result.intent, 'crew-status');
+  assert.match(result.response, /controle manual do jogador/i);
+  assert.match(result.response, /integridade 82%/i);
+  assert.match(result.response, /X 12\.4, Y 8\.9, Z -31\.2/);
+  assert.equal('crew' in ai.snapshot(), false);
+});
+
 test('memória e histórico permanecem no mesmo banco original antes e depois do ciclo do gerenciador', async () => {
   const { ai, database } = makeExistingAI();
   const adapter = createAlexiaAIProviderAdapter({ getExistingAI: () => ai });
