@@ -56,6 +56,8 @@ export function createCharacterRuntimeManager({
   const preparedActors = new Map();
 
   function resolveAndPrepare(profile) {
+    const existing = preparedActors.get(profile.id);
+    if (existing) return existing;
     const actor = resolveActor(profile);
     if (!actor) return null;
     const prepared = prepareActor(actor, profile);
