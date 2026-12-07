@@ -16,6 +16,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  */
 export function createAlexiaCrewRuntimeSystem({
   getActor,
+  characterRuntimeManager = null,
   isPlayerControlled = () => false,
   floorY = 8.91,
   moveSpeed = 2.2,
@@ -150,8 +151,10 @@ export function createAlexiaCrewRuntimeSystem({
         mobility: {
           diagnose: () => ({ ok: Boolean(actor?.group && actor?.core) }),
           activate: () => {
-            actor.initialize();
-            return { ok: true };
+            const initialized = actor?.core?.snapshot?.()?.initialized;
+            return initialized === false
+              ? { ok: false, reason: 'character-runtime-not-prepared' }
+              : { ok: true };
           },
           shutdown: () => {
             moveTimeRemaining = 0;
@@ -160,11 +163,7 @@ export function createAlexiaCrewRuntimeSystem({
         },
         communication: {
           diagnose: () => ({ ok: typeof ai?.processUtterance === 'function' }),
-          activate: () => {
-            const result = ai?.bindCrewController?.(crewController);
-            return { ok: result?.accepted === true, reason: result?.reason || 'crew-binding-rejected' };
-          },
-          shutdown: () => ai?.bindCrewController?.(null)
+          activate: () => ({ ok: typeof ai?.processUtterance === 'function' })
         }
       }
     });
@@ -172,8 +171,9 @@ export function createAlexiaCrewRuntimeSystem({
 
   return {
     priority: 40,
+    getController: () => crewController,
     initialize(context = {}) {
-      actor = getActor();
+      actor = characterRuntimeManager?.prepareProfile?.('alexia-crew') || getActor();
       ai = context.shipComputerAI || null;
       if (!actor) {
         context.alexiaCrew = { id: 'character:alexia', status: 'offline', moving: false };
@@ -218,9 +218,9 @@ export function createAlexiaCrewRuntimeSystem({
     shutdown(context = {}) {
       activation?.powerOff();
       stop();
-      ai?.bindCrewController?.(null);
       if (context.alexiaCrew === crewController) delete context.alexiaCrew;
-      actor?.dispose?.();
+      // O ator físico pertence ao Character Runtime Manager. Este sistema
+      // encerra apenas movimento/ativação positrônica e nunca o descarta.
       actor = null;
       ai = null;
       activation = null;
