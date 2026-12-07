@@ -119,7 +119,6 @@ export function createShipComputerAI({
   const listeners = new Set();
   let aiName = database.identity.name;
   let voiceRecognition = null;
-  let crewController = null;
   let voiceState = (globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition) ? 'ready' : 'unsupported';
   let memoryIndex = createFallbackMemoryIndex();
   let memoryBranchActive = false;
@@ -198,21 +197,7 @@ export function createShipComputerAI({
       },
       voice: { state: voiceState, supported: voiceState !== 'unsupported' },
       knownSystems: getSystemIds(),
-      crew: crewController ? crewController.getSnapshot() : { status: 'unbound' }
     };
-  }
-
-  function bindCrewController(controller) {
-    if (controller === null) {
-      crewController = null;
-      return { accepted: true, connected: false };
-    }
-    if (!controller || typeof controller.getSnapshot !== 'function' ||
-        typeof controller.move !== 'function' || typeof controller.stop !== 'function') {
-      return { accepted: false, reason: 'invalid-crew-controller' };
-    }
-    crewController = controller;
-    return { accepted: true, connected: true, crew: crewController.getSnapshot() };
   }
 
   function setName(name) {
@@ -477,30 +462,11 @@ export function createShipComputerAI({
       return { ok: true, intent: 'greeting', response: `À disposição. Sou ${aiName}, integrada ao Ship Computer. Pode escrever uma consulta ou solicitar uma verificação.` };
     }
     if (/\b(como voce esta|como voce se sente|estado fisico|sua posicao|onde voce esta|localizacao)\b/.test(command)) {
-      if (!crewController) {
-        return { ok: false, intent: 'crew-unavailable', response: 'Meu corpo físico ainda não está conectado ao Runtime.' };
-      }
-      const crew = crewController.getSnapshot();
-      if (crew.status !== 'online') {
-        return { ok: false, intent: 'crew-unavailable', crew, response: 'Meu corpo físico está offline no momento.' };
-      }
-      const position = crew.position || {};
-      const coordinates = ['x', 'y', 'z'].every(axis => Number.isFinite(position[axis]))
-        ? `posição local X ${position.x.toFixed(1)}, Y ${position.y.toFixed(1)}, Z ${position.z.toFixed(1)}`
-        : 'posição local indisponível';
-      const character = crew.character || {};
-      const details = [];
-      if (Number.isFinite(character.health)) details.push(`integridade ${Math.round(character.health)}%`);
-      if (Number.isFinite(character.stamina)) details.push(`reserva física ${Math.round(character.stamina)}%`);
-      if (character.mode === 'ship-control') details.push('em console de pilotagem');
-      else if (character.mode === 'on-foot') details.push('em modo a pé');
-      if (typeof character.grounded === 'boolean') details.push(character.grounded ? 'estável no solo' : 'fora do solo');
-      const control = crew.playerControlled ? 'sob controle manual do jogador' : 'sob controle autônomo';
       return {
         ok: true,
-        intent: 'crew-status',
-        crew,
-        response: `Estou online e ${control}. ${coordinates}. ${details.join('; ') || 'Estado físico disponível no relatório'}.`
+        intent: 'crew-command',
+        crewCommand: { action: 'status' },
+        response: 'Vou consultar meu estado físico com o Runtime.'
       };
     }
 
@@ -542,19 +508,23 @@ export function createShipComputerAI({
       return { ok: true, intent: 'telemetry', response: formatSystemsTelemetry(), telemetry: clone(getSnapshot()) };
     }
     if (/\b(pare|parar|interrompa|fique parada|fique imovel)\b/.test(command)) {
-      if (!crewController) return { ok: false, intent: 'crew-unavailable', response: 'Meu corpo físico ainda não está conectado ao Runtime.' };
-      const result = crewController.stop();
-      return { ok: true, intent: 'crew-stop', result, response: 'Movimento interrompido. Estou parada.' };
+      return {
+        ok: true,
+        intent: 'crew-command',
+        crewCommand: { action: 'stop' },
+        response: 'Vou solicitar ao Runtime que interrompa meu movimento.'
+      };
     }
 
     const movementRequest = command.match(/\b(?:ande|caminhe|avance|mova-se|va|siga)\s+(?:para\s+)?(frente|tras|esquerda|direita)\b/);
     if (movementRequest) {
-      if (!crewController) return { ok: false, intent: 'crew-unavailable', response: 'Meu corpo físico ainda não está conectado ao Runtime.' };
       const direction = ({ frente: 'forward', tras: 'backward', esquerda: 'left', direita: 'right' })[movementRequest[1]];
-      const result = crewController.move({ direction, durationSeconds: 2 });
-      if (result.accepted) return { ok: true, intent: 'crew-move', result, response: `Iniciando deslocamento curto para ${movementRequest[1]}.` };
-      if (result.reason === 'player-control-active') return { ok: true, intent: 'crew-move-paused', result, response: 'Estou sob controle manual neste momento. Não vou disputar os comandos de movimento.' };
-      return { ok: false, intent: 'crew-move-rejected', result, response: 'Não consegui iniciar esse deslocamento.' };
+      return {
+        ok: true,
+        intent: 'crew-command',
+        crewCommand: { action: 'move', direction, durationSeconds: 2 },
+        response: 'Vou solicitar ao Runtime um deslocamento curto.'
+      };
     }
 
     if (/\b(execute|ative|desative|ligue|desligue|repare|ajuste|modifique|transfira|inicie)\b/.test(command)) {
@@ -661,7 +631,6 @@ export function createShipComputerAI({
 
   return Object.freeze({
     snapshot,
-    bindCrewController,
     setName,
     getDatabase: () => clone(database),
     connectPositronicMemoryKernel,
