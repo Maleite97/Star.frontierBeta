@@ -1,0 +1,166 @@
+/**
+ * Gerenciador independente do ciclo de vida dos personagens físicos.
+ *
+ * O CharacterManager continua dono dos perfis/identidades. Este módulo é dono
+ * da preparação do ator, ativação, troca, persistência da sessão e shutdown.
+ * A construção concreta do ator permanece injetada pelo jogo.
+ */
+export function createCharacterRuntimeManager({
+  manager,
+  resolveActor,
+  prepareActor = (actor) => {
+    actor?.initialize?.();
+    const snapshot = actor?.core?.snapshot?.() ?? actor?.getSnapshot?.();
+    return snapshot?.initialized === false ? false : true;
+  },
+  captureSession = actor => actor?.captureSession?.() ?? null,
+  restoreSession = (actor, session) => actor?.restoreSession?.(session),
+  onActivate = () => {},
+  onDeactivate = () => {},
+  onDispose = () => {},
+  onError = () => {},
+  documentRef = globalThis.document
+} = {}) {
+  if (!manager || typeof manager.getActive !== 'function' ||
+      typeof manager.update !== 'function' || typeof resolveActor !== 'function' ||
+      typeof prepareActor !== 'function') {
+    throw new TypeError('O Character Runtime Manager precisa do registro de perfis e de um resolvedor/preparador de atores.');
+  }
+
+  let activeProfile = null;
+  let activeActor = null;
+  let initialized = false;
+  let transitioning = false;
+  let disposed = false;
+  let lastError = null;
+
+  function reportError(error) {
+    lastError = error instanceof Error ? error : new Error(String(error));
+    try { onError(lastError); } catch { /* Diagnóstico não interrompe o Runtime. */ }
+    return lastError;
+  }
+
+  function persistSession(profile, actor) {
+    if (!profile || !actor) return null;
+    const session = captureSession(actor, profile);
+    if (session == null) return null;
+    const current = manager.get?.(profile.id) || profile;
+    const data = current.data && typeof current.data === 'object' ? current.data : {};
+    const result = manager.update(profile.id, { data: { ...data, session } });
+    if (result?.accepted === false) {
+      throw new Error('Não foi possível persistir a sessão do personagem ' + profile.id + '.');
+    }
+    return session;
+  }
+
+  function resolveAndPrepare(profile) {
+    const actor = resolveActor(profile);
+    if (!actor) return null;
+    const prepared = prepareActor(actor, profile);
+    if (prepared === false) return null;
+    return actor;
+  }
+
+  function activate(profile) {
+    if (disposed || !profile || typeof profile.id !== 'string' || transitioning) return false;
+    if (activeProfile?.id === profile.id && activeActor) return true;
+
+    transitioning = true;
+    let nextActor = null;
+    try {
+      nextActor = resolveAndPrepare(profile);
+      if (!nextActor) return false;
+
+      const currentProfile = manager.get(profile.id) || profile;
+      restoreSession(nextActor, currentProfile.data?.session ?? null, currentProfile);
+
+      const previousProfile = activeProfile;
+      const previousActor = activeActor;
+      if (previousProfile && previousActor) {
+        persistSession(previousProfile, previousActor);
+        onDeactivate(previousActor, previousProfile, currentProfile);
+      }
+
+      onActivate(nextActor, currentProfile, previousActor, previousProfile);
+      activeProfile = currentProfile;
+      activeActor = nextActor;
+      lastError = null;
+      return true;
+    } catch (error) {
+      reportError(error);
+      if (activeActor && activeProfile) {
+        try { onActivate(activeActor, activeProfile, nextActor, profile); } catch (rollbackError) {
+          reportError(new AggregateError([lastError, rollbackError], 'Falha ao ativar o personagem e restaurar o ator anterior.'));
+        }
+      }
+      return false;
+    } finally {
+      transitioning = false;
+    }
+  }
+
+  function handleSelection(event) {
+    const profile = event?.detail?.profile;
+    if (!profile) return;
+    if (!activate(profile)) event.preventDefault?.();
+  }
+
+  function shutdown() {
+    if (!initialized) return false;
+    try {
+      persistSession(activeProfile, activeActor);
+      if (activeActor && activeProfile) onDeactivate(activeActor, activeProfile, null);
+    } catch (error) {
+      reportError(error);
+    } finally {
+      documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
+      activeProfile = null;
+      activeActor = null;
+      initialized = false;
+      transitioning = false;
+    }
+    return true;
+  }
+
+  return {
+    priority: 25,
+    initialize() {
+      if (disposed) throw new Error('O Character Runtime Manager já foi descartado.');
+      if (initialized) return false;
+      initialized = true;
+      documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
+      const profile = manager.getActive();
+      if (profile && !activate(profile)) {
+        shutdown();
+        throw lastError || new Error('O personagem selecionado não ficou pronto para iniciar a gameplay.');
+      }
+      return true;
+    },
+    activate,
+    getActiveProfile() {
+      return activeProfile ? { ...activeProfile } : null;
+    },
+    getActiveActor() {
+      return activeActor;
+    },
+    getSnapshot() {
+      return {
+        status: disposed ? 'disposed' : initialized ? (transitioning ? 'switching' : activeActor ? 'ready' : 'waiting') : 'stopped',
+        activeProfileId: activeProfile?.id || null,
+        actorReady: Boolean(activeActor),
+        lastError: lastError?.message || null
+      };
+    },
+    captureActiveSession() {
+      return persistSession(activeProfile, activeActor);
+    },
+    shutdown,
+    dispose() {
+      if (disposed) return false;
+      shutdown();
+      try { onDispose(); } catch (error) { reportError(error); }
+      disposed = true;
+      return true;
+    }
+  };
+}
