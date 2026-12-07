@@ -24,12 +24,11 @@ export function createWorldRuntimeSystem({
     async initialize(context = {}) {
       onStage('inicialização do mundo Three.js');
       if (!isReady()) initializedWorld = await initializeWorld(context);
-      if (!initializedWorld || typeof initializedWorld !== 'object') {
-        throw new Error('A inicialização do mundo não retornou um contexto válido.');
+      if (initializedWorld && typeof initializedWorld === 'object') {
+        context.world = initializedWorld;
+        // Runs on every Runtime session, including when the Three.js world is reused.
+        await onWorldReady(initializedWorld, context);
       }
-      context.world = initializedWorld;
-      // Runs on every Runtime session, including when the Three.js world is reused.
-      await onWorldReady(initializedWorld, context);
       registerEntities(context);
     },
     async shutdown(context = {}) {
