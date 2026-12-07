@@ -216,3 +216,13 @@ test('não substitui a instância externa da Aurora ao receber outro registro de
   assert.equal(result.object, aurora);
   assert.equal(creations(), 0);
 });
+
+test('registro repetido da mesma instância é idempotente e preserva propriedade Runtime', () => {
+  const { manager, disposals } = setup();
+  const first = manager.resolve(record());
+  const second = manager.registerExisting(record(), first.object);
+  assert.equal(second.object, first.object);
+  assert.equal(manager.size(), 1);
+  assert.equal(manager.release('owned-ship-1', 'Mateus').disposed, true);
+  assert.equal(disposals(), 1);
+});
