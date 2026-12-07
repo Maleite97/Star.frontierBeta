@@ -1,4 +1,4 @@
-const runtimeKey = (ownerId, shipId) => `${String(ownerId)}::${String(shipId)}`;
+const runtimeKey = (ownerId, shipId) => JSON.stringify([String(ownerId), String(shipId)]);
 
 /**
  * Runtime-side identity index. Persistent ship IDs identify designs; runtime
