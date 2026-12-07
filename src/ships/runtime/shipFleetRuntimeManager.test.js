@@ -27,7 +27,7 @@ function setup({ add = null } = {}) {
     locator,
     createShipObject(record) {
       creations += 1;
-      return { isObject3D: true, parent: null, userData: {}, name: record.name };
+      return { isObject3D: true, parent: null, userData: {}, name: record.name, design: record.design, seed: record.seed };
     },
     disposeShipObject() { disposals += 1; }
   });
@@ -182,4 +182,37 @@ test('identidades compostas com separadores não colidem no gerenciador', () => 
   const second = manager.resolve(record('segment::ship', 'owner'));
   assert.notEqual(first.object, second.object);
   assert.equal(creations(), 2);
+});
+
+test('atualiza instância procedural após alteração salva no editor', () => {
+  const state = { user: 'Mateus' };
+  const ownership = createShipOwnershipManager({ state });
+  const initial = ownership.createShip({ name: 'Exploradora', seed: 87 }).ship;
+  const { manager, creations, disposals } = setup();
+  const first = manager.resolve(initial);
+
+  const edited = ownership.updateShip(initial.id, {
+    design: { hullProfile: 'broad', dimensions: { length: 90, width: 44, height: 16 } }
+  }).ship;
+  const refreshed = manager.resolve(edited);
+
+  assert.notEqual(refreshed.object, first.object);
+  assert.notEqual(refreshed.runtimeId, first.runtimeId);
+  assert.equal(refreshed.shipId, initial.id);
+  assert.equal(refreshed.ownerId, initial.ownerId);
+  assert.equal(refreshed.object.design.hullProfile, 'broad');
+  assert.equal(creations(), 2);
+  assert.equal(disposals(), 1);
+  assert.equal(manager.size(), 1);
+});
+
+test('não substitui a instância externa da Aurora ao receber outro registro de design', () => {
+  const { manager, creations } = setup();
+  const aurora = { isObject3D: true, parent: null, userData: {} };
+  manager.registerExisting({ id: 'aurora-7', ownerId: 'Mateus' }, aurora);
+  const result = manager.resolve({
+    id: 'aurora-7', ownerId: 'Mateus', name: 'Aurora alterada', seed: 99, design: { palette: 'custom' }
+  });
+  assert.equal(result.object, aurora);
+  assert.equal(creations(), 0);
 });
