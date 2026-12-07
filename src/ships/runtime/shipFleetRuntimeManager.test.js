@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createShipFleetRuntimeManager } from './shipFleetRuntimeManager.js';
 import { createShipRuntimeLocator } from './shipRuntimeLocator.js';
+import { createShipOwnershipManager } from '../ownership/shipOwnershipManager.js';
 
-function setup() {
+function setup({ add = null } = {}) {
   const scene = {
     isObject3D: true,
     children: [],
     add(object) {
+      if (add) add(object);
       if (object.parent?.remove) object.parent.remove(object);
       this.children.push(object);
       object.parent = this;
@@ -42,6 +44,7 @@ test('resolve cria uma única instância e a mantém vinculada à cena', () => {
   const first = manager.resolve(record());
   const second = manager.resolve(record());
   assert.equal(first.object, second.object);
+  assert.equal(first.runtimeId, second.runtimeId);
   assert.equal(creations(), 1);
   assert.equal(scene.children.length, 1);
   assert.equal(manager.size(), 1);
@@ -57,18 +60,34 @@ test('registra uma nave preexistente sem assumir seu descarte', () => {
   assert.equal(disposals(), 0);
 });
 
-test('park remove a nave da cena sem apagar sua identidade ou instância', () => {
+test('park preserva identidade e runtimeId; deploy recupera a mesma instância', () => {
   const { scene, manager, locator } = setup();
   const entry = manager.resolve(record());
   assert.equal(manager.park('owned-ship-1', 'Mateus').ok, true);
   assert.equal(entry.object.parent, null);
   assert.equal(locator.get('owned-ship-1', 'Mateus').object, entry.object);
   assert.equal(manager.get('owned-ship-1', 'Mateus').status, 'parked');
-  assert.equal(manager.deploy(record()).object, entry.object);
+  const deployed = manager.deploy(record());
+  assert.equal(deployed.object, entry.object);
+  assert.equal(deployed.runtimeId, entry.runtimeId);
   assert.equal(entry.object.parent, scene);
 });
 
-test('IDs iguais de proprietários diferentes continuam isolados', () => {
+test('shutdown e reinitialize preservam a instância e reanexam nave removida da cena', () => {
+  const { scene, manager, locator } = setup();
+  const entry = manager.resolve(record());
+  assert.equal(manager.shutdown(), true);
+  assert.equal(manager.isInitialized(), false);
+  assert.equal(locator.get('owned-ship-1', 'Mateus').object, entry.object);
+  assert.equal(manager.initialize(), true);
+  scene.remove(entry.object);
+  const recovered = manager.resolve(record());
+  assert.equal(recovered.object, entry.object);
+  assert.equal(recovered.runtimeId, entry.runtimeId);
+  assert.equal(entry.object.parent, scene);
+});
+
+test('identificadores iguais de proprietários diferentes permanecem isolados', () => {
   const { manager, creations } = setup();
   const first = manager.resolve(record('owned-ship-1', 'Mateus'));
   const second = manager.resolve(record('owned-ship-1', 'Alexia'));
@@ -76,14 +95,38 @@ test('IDs iguais de proprietários diferentes continuam isolados', () => {
   assert.equal(creations(), 2);
 });
 
-test('shutdown preserva instâncias por padrão e permite inicialização novamente', () => {
-  const { scene, manager } = setup();
-  const entry = manager.resolve(record());
-  assert.equal(manager.shutdown(), true);
-  assert.equal(entry.object.parent, scene);
-  assert.throws(() => manager.resolve(record()), /não foi inicializado/);
-  assert.equal(manager.initialize(), true);
-  assert.equal(manager.resolve(record()).object, entry.object);
+test('registro vindo do ownership manager preserva proprietário e design', () => {
+  const state = { user: 'Mateus' };
+  const ownership = createShipOwnershipManager({ state });
+  const created = ownership.createShip({ name: 'Exploradora', classId: 'explorer', seed: 87 }).ship;
+  const { manager, creations } = setup();
+  const entry = manager.resolve(created);
+  assert.equal(entry.shipId, created.id);
+  assert.equal(entry.ownerId, created.ownerId);
+  assert.equal(entry.object.name, 'Exploradora');
+  assert.equal(creations(), 1);
+  state.user = 'Alexia';
+  const otherOwner = ownership.getSnapshot();
+  assert.equal(otherOwner.ownerId, 'Alexia');
+  assert.equal(manager.get(created.id, 'Alexia'), null);
+});
+
+test('registro com espaços normaliza identidade antes de consultar o locator', () => {
+  const { manager, locator } = setup();
+  const entry = manager.resolve(record(' ship-1 ', ' Mateus '));
+  assert.equal(entry.shipId, 'ship-1');
+  assert.equal(entry.ownerId, 'Mateus');
+  assert.equal(locator.get('ship-1', 'Mateus').object, entry.object);
+});
+
+test('falha ao anexar reverte registro e libera instância criada', () => {
+  const { manager, locator, disposals } = setup({
+    add() { throw new Error('scene add failed'); }
+  });
+  assert.throws(() => manager.resolve(record()), /scene add failed/);
+  assert.equal(locator.get('owned-ship-1', 'Mateus'), null);
+  assert.equal(manager.size(), 0);
+  assert.equal(disposals(), 1);
 });
 
 test('release descarta somente instâncias criadas pelo próprio gerenciador', () => {
@@ -93,6 +136,26 @@ test('release descarta somente instâncias criadas pelo próprio gerenciador', (
     ok: true, released: true, disposed: true
   });
   assert.equal(disposals(), 1);
+});
+
+test('shutdown com preserveInstances false libera instâncias registradas', () => {
+  const { manager, locator, disposals } = setup();
+  manager.resolve(record());
+  manager.shutdown({ preserveInstances: false });
+  assert.equal(locator.get('owned-ship-1', 'Mateus'), null);
+  assert.equal(disposals(), 1);
+});
+
+test('dispose libera instâncias próprias, preserva objetos externos e bloqueia reuso', () => {
+  const { manager, locator, disposals } = setup();
+  manager.resolve(record());
+  const external = { isObject3D: true, parent: null, userData: {} };
+  manager.registerExisting({ id: 'aurora-7', ownerId: 'Mateus' }, external);
+  manager.dispose();
+  assert.equal(locator.size(), 0);
+  assert.equal(disposals(), 1);
+  assert.equal(external.parent, null);
+  assert.throws(() => manager.initialize(), /já foi descartado/);
 });
 
 test('recusa dependências inválidas e registros sem identidade', () => {
