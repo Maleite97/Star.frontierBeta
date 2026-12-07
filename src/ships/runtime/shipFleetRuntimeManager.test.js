@@ -163,3 +163,23 @@ test('recusa dependências inválidas e registros sem identidade', () => {
   const { manager } = setup();
   assert.throws(() => manager.resolve({ id: 'sem-proprietário' }), /identidade/);
 });
+
+test('release limpa instância própria mesmo se o locator perder o registro', () => {
+  const { scene, manager, locator, disposals } = setup();
+  const entry = manager.resolve(record());
+  locator.unregister('owned-ship-1', 'Mateus');
+  const result = manager.release('owned-ship-1', 'Mateus');
+  assert.equal(result.ok, true);
+  assert.equal(result.disposed, true);
+  assert.equal(entry.object.parent, null);
+  assert.equal(scene.children.length, 0);
+  assert.equal(disposals(), 1);
+});
+
+test('identidades compostas com separadores não colidem no gerenciador', () => {
+  const { manager, creations } = setup();
+  const first = manager.resolve(record('ship', 'owner::segment'));
+  const second = manager.resolve(record('segment::ship', 'owner'));
+  assert.notEqual(first.object, second.object);
+  assert.equal(creations(), 2);
+});
