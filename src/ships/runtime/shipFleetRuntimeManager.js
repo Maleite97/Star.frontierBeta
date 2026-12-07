@@ -98,6 +98,12 @@ export function createShipFleetRuntimeManager({
     // A stale locator entry must not block recovery with a valid new instance.
     if (existing) {
       locator.unregister(identity.shipId, identity.ownerId);
+      if (known?.owned && known.object === existing.object) {
+        if (existing.object?.parent === scene) scene.remove(existing.object);
+        try { disposeShipObject(existing.object); } catch (error) {
+          console.warn('Falha ao liberar instância Runtime obsoleta:', error);
+        }
+      }
       managed.delete(key);
     }
 
@@ -167,21 +173,16 @@ export function createShipFleetRuntimeManager({
     const identity = identityOf({ id: String(shipId ?? ''), ownerId: String(ownerId ?? '') });
     const key = keyOf(identity);
     const entry = locator.get(identity.shipId, identity.ownerId);
-    if (!entry) {
-      managed.delete(key);
-      return { ok: false, reason: 'ship-not-loaded' };
-    }
-
     const state = managed.get(key);
-    if (entry.object?.parent === scene) scene.remove(entry.object);
-    locator.unregister(identity.shipId, identity.ownerId);
+    if (!entry && !state) return { ok: false, reason: 'ship-not-loaded' };
+
+    const object = entry?.object || state?.object;
+    if (object?.parent === scene) scene.remove(object);
+    if (entry) locator.unregister(identity.shipId, identity.ownerId);
     managed.delete(key);
-    if (state?.owned && state.object === entry.object) disposeShipObject(entry.object);
-    return {
-      ok: true,
-      released: true,
-      disposed: Boolean(state?.owned && state.object === entry.object)
-    };
+    const shouldDispose = Boolean(state?.owned && state.object === object);
+    if (shouldDispose) disposeShipObject(object);
+    return { ok: true, released: true, disposed: shouldDispose };
   }
 
   function initialize() {
@@ -208,12 +209,10 @@ export function createShipFleetRuntimeManager({
     const errors = [];
     for (const { identity, object, owned } of [...managed.values()]) {
       const entry = locator.get(identity.shipId, identity.ownerId);
-      if (entry?.object === object) {
-        if (object.parent === scene) scene.remove(object);
-        locator.unregister(identity.shipId, identity.ownerId);
-        if (owned) {
-          try { disposeShipObject(object); } catch (error) { errors.push(error); }
-        }
+      if (object?.parent === scene) scene.remove(object);
+      if (entry?.object === object) locator.unregister(identity.shipId, identity.ownerId);
+      if (owned && object) {
+        try { disposeShipObject(object); } catch (error) { errors.push(error); }
       }
     }
     managed.clear();
