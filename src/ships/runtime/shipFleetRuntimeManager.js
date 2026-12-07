@@ -80,8 +80,15 @@ export function createShipFleetRuntimeManager({
       if (!previous) locator.unregister(identity.shipId, identity.ownerId);
       throw error;
     }
-    managed.set(keyOf(identity), {
-      identity, object: entry.object, owned: false, status: 'deployed'
+    const key = keyOf(identity);
+    const current = managed.get(key);
+    const sameManagedObject = current?.object === entry.object;
+    managed.set(key, {
+      identity,
+      object: entry.object,
+      owned: sameManagedObject ? current.owned : false,
+      signature: sameManagedObject ? current.signature : undefined,
+      status: 'deployed'
     });
     return entry;
   }
