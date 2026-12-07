@@ -62,6 +62,7 @@ export async function createGameWorld({
   let shipFlightKernel = null;
   let gravityKernel = null;
   let solarSystemDynamics = null;
+  let shipFleetManager = null;
   const earthTimeCore = createEarthTimeCore({ timeZone: 'America/Sao_Paulo' });
 
   try {
@@ -149,7 +150,7 @@ export async function createGameWorld({
   const ship = explorationShip.group;
   const shipRuntimeLocator = createShipRuntimeLocator();
   const runtimeOwnerId = String(state.shipOwnerId || state.user || 'local-player');
-  const shipFleetManager = createShipFleetRuntimeManager({
+  shipFleetManager = createShipFleetRuntimeManager({
     scene,
     locator: shipRuntimeLocator,
     createShipObject: record => {
@@ -430,6 +431,9 @@ export async function createGameWorld({
     characterPhysics
   };
   } catch (error) {
+    try { shipFleetManager?.dispose?.(); } catch (disposeError) {
+      console.warn('Falha ao liberar o gerenciador da frota:', disposeError);
+    }
     try { terrestrialTransportBase?.dispose?.(); } catch (disposeError) {
       console.warn('Falha ao liberar a Base Terrestre Brasil:', disposeError);
     }
