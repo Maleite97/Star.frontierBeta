@@ -1,19 +1,21 @@
 /**
- * Runtime lifecycle coordinator for the persistent ship fleet.
+ * Runtime lifecycle coordinator for persistent ship designs.
  *
- * Persistent ownership/design data stays in shipOwnershipManager.
- * Three.js instances stay indexed by shipRuntimeLocator.
- * This manager coordinates creation, scene attachment, parking and release.
+ * Ownership and design persistence remain in shipOwnershipManager.
+ * Concrete Three.js instances remain indexed by shipRuntimeLocator.
+ * This module owns only runtime registration, scene attachment and release.
  */
 function identityOf(record) {
   const shipId = typeof record?.id === 'string' ? record.id.trim() : '';
   const ownerId = typeof record?.ownerId === 'string' ? record.ownerId.trim() : '';
-  if (!shipId || !ownerId) throw new TypeError('A identidade persistente da nave está incompleta.');
+  if (!shipId || !ownerId) {
+    throw new TypeError('A identidade persistente da nave está incompleta.');
+  }
   return { shipId, ownerId };
 }
 
 function keyOf({ shipId, ownerId }) {
-  return ownerId + '::' + shipId;
+  return JSON.stringify([ownerId, shipId]);
 }
 
 export function createShipFleetRuntimeManager({
@@ -30,11 +32,8 @@ export function createShipFleetRuntimeManager({
       typeof locator.unregister !== 'function') {
     throw new TypeError('O índice de instâncias Runtime da frota é obrigatório.');
   }
-  if (typeof createShipObject !== 'function') {
-    throw new TypeError('A fábrica de naves da frota é obrigatória.');
-  }
-  if (typeof disposeShipObject !== 'function') {
-    throw new TypeError('O descarte de naves precisa ser uma função.');
+  if (typeof createShipObject !== 'function' || typeof disposeShipObject !== 'function') {
+    throw new TypeError('As funções de criação e descarte de naves são obrigatórias.');
   }
 
   const managed = new Map();
@@ -46,8 +45,13 @@ export function createShipFleetRuntimeManager({
   }
 
   function attach(object) {
-    if (!object?.isObject3D) throw new TypeError('A fábrica não retornou um objeto Three.js válido.');
+    if (!object?.isObject3D) {
+      throw new TypeError('A instância da nave não é um objeto Three.js válido.');
+    }
     if (object.parent !== scene) scene.add(object);
+    if (object.parent !== scene) {
+      throw new Error('A nave não foi anexada à cena do mundo.');
+    }
     return object;
   }
 
@@ -55,10 +59,20 @@ export function createShipFleetRuntimeManager({
     ensureAvailable();
     if (!initialized) throw new Error('O gerenciador da frota ainda não foi inicializado.');
     const identity = identityOf(record);
-    if (!object?.isObject3D) throw new TypeError('A nave existente precisa ser um objeto Three.js válido.');
+    if (!object?.isObject3D) {
+      throw new TypeError('A nave existente precisa ser um objeto Three.js válido.');
+    }
+
     const entry = locator.register(identity, object);
-    attach(object);
-    managed.set(keyOf(identity), { identity, object: entry.object, owned: false, status: 'deployed' });
+    try {
+      attach(entry.object);
+    } catch (error) {
+      locator.unregister(identity.shipId, identity.ownerId);
+      throw error;
+    }
+    managed.set(keyOf(identity), {
+      identity, object: entry.object, owned: false, status: 'deployed'
+    });
     return entry;
   }
 
@@ -70,7 +84,7 @@ export function createShipFleetRuntimeManager({
     const known = managed.get(key);
     const existing = locator.get(identity.shipId, identity.ownerId);
 
-    if (existing) {
+    if (existing?.object?.isObject3D) {
       attach(existing.object);
       managed.set(key, {
         identity,
@@ -81,23 +95,34 @@ export function createShipFleetRuntimeManager({
       return { ...existing, status: 'deployed' };
     }
 
-    let createdObject = null;
-    const entry = locator.locate(record, normalizedRecord => {
-      createdObject = createShipObject(normalizedRecord);
-      if (!createdObject?.isObject3D) {
-        throw new TypeError('A fábrica da frota precisa retornar um objeto Three.js válido.');
-      }
-      return createdObject;
-    });
-    if (!entry?.object?.isObject3D) {
-      throw new Error('Não foi possível criar uma instância válida para a nave.');
+    // A stale locator entry must not block recovery with a valid new instance.
+    if (existing) {
+      locator.unregister(identity.shipId, identity.ownerId);
+      managed.delete(key);
     }
 
+    let createdObject = null;
+    let entry = null;
+    const normalizedRecord = { ...record, id: identity.shipId, ownerId: identity.ownerId };
     try {
+      entry = locator.locate(normalizedRecord, normalized => {
+        createdObject = createShipObject(normalized);
+        if (!createdObject?.isObject3D) {
+          throw new TypeError('A fábrica da frota precisa retornar um objeto Three.js válido.');
+        }
+        return createdObject;
+      });
+      if (!entry?.object?.isObject3D) {
+        throw new Error('Não foi possível criar uma instância válida para a nave.');
+      }
       attach(entry.object);
     } catch (error) {
       locator.unregister(identity.shipId, identity.ownerId);
-      if (createdObject) disposeShipObject(createdObject);
+      if (createdObject) {
+        try { disposeShipObject(createdObject); } catch (disposeError) {
+          error.cleanupError = disposeError;
+        }
+      }
       throw error;
     }
 
@@ -107,47 +132,56 @@ export function createShipFleetRuntimeManager({
 
   function get(shipId, ownerId) {
     ensureAvailable();
-    const entry = locator.get(shipId, ownerId);
+    const identity = identityOf({ id: String(shipId ?? ''), ownerId: String(ownerId ?? '') });
+    const entry = locator.get(identity.shipId, identity.ownerId);
     if (!entry) return null;
-    const state = managed.get(keyOf({ shipId: String(shipId), ownerId: String(ownerId) }));
-    return { ...entry, status: state?.status || (entry.object.parent === scene ? 'deployed' : 'parked') };
+    const state = managed.get(keyOf(identity));
+    return {
+      ...entry,
+      status: entry.object?.parent === scene ? 'deployed' : 'parked',
+      ownedByManager: Boolean(state?.owned && state.object === entry.object)
+    };
   }
 
   function park(shipId, ownerId) {
     ensureAvailable();
-    const key = keyOf({ shipId: String(shipId), ownerId: String(ownerId) });
-    const entry = locator.get(shipId, ownerId);
+    const identity = identityOf({ id: String(shipId ?? ''), ownerId: String(ownerId ?? '') });
+    const key = keyOf(identity);
+    const entry = locator.get(identity.shipId, identity.ownerId);
     if (!entry) return { ok: false, reason: 'ship-not-loaded' };
+    if (!entry.object?.isObject3D) return { ok: false, reason: 'ship-instance-invalid' };
     if (entry.object.parent === scene) scene.remove(entry.object);
     const current = managed.get(key) || {
-      identity: { shipId: String(shipId), ownerId: String(ownerId) },
-      object: entry.object,
-      owned: false
+      identity, object: entry.object, owned: false
     };
     managed.set(key, { ...current, status: 'parked' });
-    return { ok: true, shipId: String(shipId), status: 'parked' };
+    return { ok: true, shipId: identity.shipId, status: 'parked' };
   }
 
   function deploy(record) {
-    const entry = resolve(record);
-    return { ok: true, ...entry };
+    return { ok: true, ...resolve(record) };
   }
 
   function release(shipId, ownerId) {
     ensureAvailable();
-    const identity = { shipId: String(shipId), ownerId: String(ownerId) };
+    const identity = identityOf({ id: String(shipId ?? ''), ownerId: String(ownerId ?? '') });
     const key = keyOf(identity);
     const entry = locator.get(identity.shipId, identity.ownerId);
     if (!entry) {
       managed.delete(key);
       return { ok: false, reason: 'ship-not-loaded' };
     }
+
     const state = managed.get(key);
-    if (entry.object.parent === scene) scene.remove(entry.object);
+    if (entry.object?.parent === scene) scene.remove(entry.object);
     locator.unregister(identity.shipId, identity.ownerId);
-    if (state?.owned) disposeShipObject(entry.object);
     managed.delete(key);
-    return { ok: true, released: true, disposed: Boolean(state?.owned) };
+    if (state?.owned && state.object === entry.object) disposeShipObject(entry.object);
+    return {
+      ok: true,
+      released: true,
+      disposed: Boolean(state?.owned && state.object === entry.object)
+    };
   }
 
   function initialize() {
@@ -161,7 +195,9 @@ export function createShipFleetRuntimeManager({
     ensureAvailable();
     if (!initialized) return false;
     if (!preserveInstances) {
-      for (const { identity } of [...managed.values()]) release(identity.shipId, identity.ownerId);
+      for (const { identity } of [...managed.values()]) {
+        release(identity.shipId, identity.ownerId);
+      }
     }
     initialized = false;
     return true;
@@ -169,15 +205,21 @@ export function createShipFleetRuntimeManager({
 
   function dispose() {
     if (disposed) return;
-    for (const { identity, owned } of [...managed.values()]) {
+    const errors = [];
+    for (const { identity, object, owned } of [...managed.values()]) {
       const entry = locator.get(identity.shipId, identity.ownerId);
-      if (entry?.object?.parent === scene) scene.remove(entry.object);
-      if (entry) locator.unregister(identity.shipId, identity.ownerId);
-      if (entry && owned) disposeShipObject(entry.object);
+      if (entry?.object === object) {
+        if (object.parent === scene) scene.remove(object);
+        locator.unregister(identity.shipId, identity.ownerId);
+        if (owned) {
+          try { disposeShipObject(object); } catch (error) { errors.push(error); }
+        }
+      }
     }
     managed.clear();
     initialized = false;
     disposed = true;
+    if (errors.length) throw new AggregateError(errors, 'Falha ao liberar uma ou mais naves da frota.');
   }
 
   return Object.freeze({
