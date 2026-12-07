@@ -36,7 +36,6 @@ function makeActor() {
 }
 
 function makeAI() {
-  let boundController = null;
   const database = { messages: [], knowledge: [], observations: [], diagnostics: [], actions: [], branchMemories: { reasoning: [], perception: [], learning: [], planning: [], navigation: [], engineering: [], communication: [], mobility: [], diagnostics: [], security: [] }, sharedMemories: [] };
   return {
     snapshot: () => ({ status: 'online' }),
@@ -47,11 +46,6 @@ function makeAI() {
     recallBranchMemory: () => [],
     processMessage: () => ({ ok: true }),
     processUtterance: () => ({ ok: true }),
-    bindCrewController(controller) {
-      boundController = controller;
-      return { accepted: true, connected: Boolean(controller) };
-    },
-    getBoundController: () => boundController
   };
 }
 
@@ -59,19 +53,29 @@ test('Alexia permanece desligada até o acionamento e inicializa consciência an
   const actor = makeActor();
   const ai = makeAI();
   const context = { shipComputerAI: ai };
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor });
+  let prepared = 0;
+  const runtime = createAlexiaCrewRuntimeSystem({
+    getActor: () => actor,
+    characterRuntimeManager: {
+      prepareProfile(id) {
+        assert.equal(id, 'alexia-crew');
+        prepared += 1;
+        actor.initialize();
+        return actor;
+      }
+    }
+  });
   runtime.initialize(context);
 
-  assert.equal(actor.initialized, false);
+  assert.equal(prepared, 1);
+  assert.equal(actor.initialized, true);
   assert.equal(context.alexiaCrew.getSnapshot().status, 'offline');
-  assert.equal(ai.getBoundController(), null);
   assert.equal(context.alexiaCrew.move({ direction: 'forward' }).reason, 'alexia-offline');
 
   const result = context.alexiaCrew.powerOn();
   assert.equal(result.ok, true);
   assert.equal(result.state, 'online');
-  assert.equal(actor.initialized, true);
-  assert.equal(ai.getBoundController(), context.alexiaCrew);
+  assert.equal(context.alexiaCrew.getSnapshot().status, 'online');
   assert.equal(context.alexiaCrew.getSnapshot().status, 'online');
   assert.equal(context.alexiaCrew.getSnapshot().activation.consciousness, 'restored');
 });
@@ -98,7 +102,7 @@ test('comandos de movimento da tripulante têm duração limitada e podem ser in
   assert.equal(actor.group.position.x, 0);
 });
 
-test('desligamento salva a continuidade, libera a IA e encerra o ator no fim do Runtime', () => {
+test('desligamento encerra apenas a tripulação e preserva o ator sob propriedade do Character Runtime Manager', () => {
   const actor = makeActor();
   const ai = makeAI();
   const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor });
@@ -106,11 +110,10 @@ test('desligamento salva a continuidade, libera a IA e encerra o ator no fim do 
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
   assert.equal(context.alexiaCrew.powerOff().ok, true);
-  assert.equal(ai.getBoundController(), null);
   assert.equal(context.alexiaCrew.getSnapshot().status, 'offline');
 
   runtime.shutdown(context);
-  assert.equal(actor.disposed, true);
+  assert.equal(actor.disposed, false);
   assert.equal('alexiaCrew' in context, false);
 });
 
