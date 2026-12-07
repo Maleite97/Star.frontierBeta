@@ -53,12 +53,34 @@ export function createCharacterRuntimeManager({
     return session;
   }
 
+  const preparedActors = new Map();
+
   function resolveAndPrepare(profile) {
     const actor = resolveActor(profile);
     if (!actor) return null;
     const prepared = prepareActor(actor, profile);
     if (prepared === false) return null;
+    preparedActors.set(profile.id, actor);
     return actor;
+  }
+
+  function prepareProfile(profileOrId) {
+    const profile = typeof profileOrId === 'string'
+      ? manager.get?.(profileOrId)
+      : profileOrId;
+    if (!profile || typeof profile.id !== 'string' || disposed) return null;
+    const existing = preparedActors.get(profile.id);
+    if (existing) return existing;
+    try {
+      const actor = resolveAndPrepare(profile);
+      if (!actor) return null;
+      const currentProfile = manager.get?.(profile.id) || profile;
+      restoreSession(actor, currentProfile.data?.session ?? null, currentProfile);
+      return actor;
+    } catch (error) {
+      reportError(error);
+      return null;
+    }
   }
 
   function activate(profile) {
@@ -137,6 +159,10 @@ export function createCharacterRuntimeManager({
       return true;
     },
     activate,
+    prepareProfile,
+    getPreparedActor(profileId) {
+      return preparedActors.get(String(profileId)) || null;
+    },
     getActiveProfile() {
       return activeProfile ? { ...activeProfile } : null;
     },
