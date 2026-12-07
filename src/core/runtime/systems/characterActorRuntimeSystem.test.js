@@ -150,6 +150,33 @@ test('preserva referencial e posição próprios ao alternar entre jogador na Te
 });
 
 
+test('supports Runtime shutdown and clean reinitialization without permanently disposing actors', () => {
+  const profile = { id: 'player-primary', name: 'Max', data: {} };
+  const actor = { id: 'max' };
+  const documentRef = createDocumentMock();
+  let disposals = 0;
+  const system = createCharacterActorRuntimeSystem({
+    manager: createManager([profile], profile.id),
+    documentRef,
+    resolveActor: () => actor,
+    onDispose: () => { disposals += 1; }
+  });
+
+  assert.equal(system.initialize(), true);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), true);
+  system.shutdown();
+  assert.equal(system.getActiveActor(), null);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+  assert.equal(disposals, 0);
+
+  assert.equal(system.initialize(), true);
+  assert.equal(system.getActiveActor(), actor);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), true);
+  system.dispose();
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+  assert.equal(disposals, 1);
+});
+
 test('cancels the selection event when the requested actor cannot be activated', () => {
   const first = { id: 'player-primary', name: 'Max', data: {} };
   const second = { id: 'alexia-crew', name: 'Alexia', data: {} };
