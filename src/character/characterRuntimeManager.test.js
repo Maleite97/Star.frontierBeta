@@ -96,6 +96,7 @@ test('prepara um perfil inativo sem ativá-lo e restaura sua sessão sob autorid
   assert.equal(runtime.getSnapshot().activeProfileId, 'max');
   assert.deepEqual(calls, [
     ['initialize', 'max'],
+    ['restore', 'max', null],
     ['initialize', 'alexia-crew'],
     ['restore', 'alexia-crew', 'saved-session']
   ]);
