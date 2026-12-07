@@ -61,6 +61,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     characterAIManager: suppliedCharacterAIManager = null,
     maxAIProvider = null
   } = dependencies;
+  let alexiaCrewRuntime = null;
+  let characterRuntimeManager = null;
   const warpCore = suppliedWarpCore || createWarpCorePowerSystem({ state, persist: saveState });
   const deflector = suppliedDeflector || createDeflectorRuntimeSystem({
     state, persist: saveState, powerBus: warpCore.powerBus, readInputs: readDeflectorInputs
@@ -74,7 +76,10 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     manager: characterManager,
     onProfileChange: onCharacterProfileChange
   }));
-  if (characterActors) runtime.registerSystem('character-runtime-manager', createCharacterRuntimeManager(characterActors));
+  if (characterActors) {
+    characterRuntimeManager = createCharacterRuntimeManager(characterActors);
+    runtime.registerSystem('character-runtime-manager', characterRuntimeManager);
+  }
   if (characterManager && characterActors?.resolveActor) {
     runtime.registerSystem('character-identity', createCharacterIdentityRuntimeSystem({ entityManager, characterManager, resolveActor: characterActors.resolveActor }));
   }
@@ -86,7 +91,10 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
   if (shipComputerRuntime?.onboardAI || maxAIProvider) {
     const characterAIManager = suppliedCharacterAIManager || createCharacterAIManager();
     const alexiaAIProvider = shipComputerRuntime?.onboardAI
-      ? createAlexiaAIProviderAdapter({ getExistingAI: () => shipComputer?.onboardAI || null })
+      ? createAlexiaAIProviderAdapter({
+          getExistingAI: () => shipComputer?.onboardAI || null,
+          getCrewController: () => alexiaCrewRuntime?.getController?.() || null
+        })
       : null;
     runtime.registerSystem('character-ai-manager', createCharacterAIManagerRuntimeSystem({
       manager: characterAIManager,
@@ -94,11 +102,13 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
       alexiaProvider: alexiaAIProvider
     }));
   }
-  runtime.registerSystem('alexia-crew', createAlexiaCrewRuntimeSystem({
+  alexiaCrewRuntime = createAlexiaCrewRuntimeSystem({
     getActor: getAlexiaCharacter,
+    characterRuntimeManager,
     isPlayerControlled: isAlexiaPlayerControlled,
     onControllerReady: onAlexiaCrewReady
-  }));
+  });
+  runtime.registerSystem('alexia-crew', alexiaCrewRuntime);
   if (shipManagementTerminal) {
     runtime.registerSystem('ship-management-terminal', createShipManagementTerminalRuntimeSystem(shipManagementTerminal));
   }
