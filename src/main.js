@@ -1204,6 +1204,34 @@ async function startGame() {
         },
         characterActors: {
           manager: characterManager,
+          prepareActor: (actor, profile) => {
+            // Toda inicialização, posição inicial e integração física passam por
+            // este ponto, sob autoridade exclusiva do Character Runtime Manager.
+            actor.initialize();
+            if (profile.id === 'player-primary') {
+              shipVisual?.add(actor.group);
+              actor.group.position.set(0, 8.91, -18);
+              actor.group.rotation.y = characterYaw;
+              actor.core?.setGrounded?.(true);
+              actor.animator?.play?.('idle');
+            } else if (profile.id === 'alexia-crew') {
+              shipVisual?.add(actor.group);
+              if (!profile.data?.session) {
+                actor.group.position.set(2.35, 8.91, -18);
+                actor.group.rotation.y = characterYaw + Math.PI / 2;
+              }
+            } else {
+              const source = playerCharacterModel?.group || characterModel?.group;
+              const parent = source?.parent || (characterInWorldFrame ? scene : shipVisual) || scene;
+              if (source) {
+                actor.group.position.copy(source.position);
+                actor.group.rotation.copy(source.rotation);
+              }
+              parent?.add(actor.group);
+              actor.group.visible = false;
+            }
+            return actor.core?.snapshot?.()?.initialized !== false;
+          },
           resolveActor: profile => {
             if (profile.id === 'player-primary') return playerCharacterActor || null;
             if (profile.id === 'alexia-crew') return alexiaCharacter;
@@ -1215,16 +1243,6 @@ async function startGame() {
                 initialHeight: playerCharacterModel?.group?.position?.y ?? 8.91,
                 audio: false
               });
-              // A criação do objeto pode ocorrer aqui, mas sua inicialização física
-              // é exclusiva do Character Runtime Manager.
-              const source = playerCharacterModel?.group || characterModel?.group;
-              const parent = source?.parent || (characterInWorldFrame ? scene : shipVisual) || scene;
-              if (source) {
-                actor.group.position.copy(source.position);
-                actor.group.rotation.copy(source.rotation);
-              }
-              parent?.add(actor.group);
-              actor.group.visible = false;
               runtimeCharacterActors.set(profile.id, actor);
             }
             return actor || null;
