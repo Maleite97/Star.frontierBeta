@@ -171,3 +171,41 @@ test('persiste a sessão do personagem anterior e restaura a sessão do próximo
   runtime.shutdown();
   assert.deepEqual(manager.get(second.id).data.session, { actorId: 'alexia', saved: true });
 });
+
+test('centraliza atualização e transformação física dos atores preparados e libera no dispose final', () => {
+  const profile = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  const position = {
+    x: 0, y: 0, z: 0,
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+  };
+  const actor = {
+    group: { position, rotation: { y: 0 } },
+    core: {
+      movement: null,
+      snapshot: () => ({ initialized: true }),
+      setMovement(x, y) { this.movement = { x, y }; }
+    },
+    initialize() {},
+    update(delta, environment) { this.lastUpdate = { delta, environment }; }
+  };
+  let disposed = 0;
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => actor,
+    onDispose: () => { disposed += 1; }
+  });
+
+  runtime.initialize();
+  assert.equal(runtime.setPreparedActorTransform(profile.id, {
+    position: { x: 3, y: 4, z: 5 },
+    rotationY: 1.25,
+    movement: { x: 0, y: 1 }
+  }).accepted, true);
+  assert.deepEqual({ x: position.x, y: position.y, z: position.z }, { x: 3, y: 4, z: 5 });
+  assert.equal(actor.group.rotation.y, 1.25);
+  assert.deepEqual(actor.core.movement, { x: 0, y: 1 });
+  assert.equal(runtime.updatePreparedActor(profile.id, 0.25, { floorY: 8.91 }).accepted, true);
+  assert.equal(actor.lastUpdate.delta, 0.25);
+  assert.equal(runtime.dispose(), true);
+  assert.equal(disposed, 1);
+});
