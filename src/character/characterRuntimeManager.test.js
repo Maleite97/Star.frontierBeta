@@ -226,7 +226,7 @@ test('descarta o ator quando a preparação física falha', () => {
     prepareActor: () => false
   });
 
-  assert.equal(runtime.initialize(), false);
+  assert.throws(() => runtime.initialize(), /não ficou pronto/);
   assert.equal(actorDisposed, 1);
   assert.equal(runtime.getPreparedActor(profile.id), null);
 });
