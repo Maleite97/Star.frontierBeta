@@ -66,7 +66,7 @@ test('bloqueia a inicialização da gameplay quando o ator não fica pronto', ()
     documentRef
   });
 
-  assert.throws(() => runtime.initialize(), /não ficou pronto/);
+  assert.throws(() => runtime.initialize(), /Não foi possível preparar o corpo físico/);
   assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
   assert.equal(runtime.getActiveActor(), null);
 });
@@ -229,7 +229,7 @@ test('descarta o ator quando a preparação física falha', () => {
     prepareActor: () => false
   });
 
-  assert.throws(() => runtime.initialize(), /não ficou pronto/);
+  assert.throws(() => runtime.initialize(), /Não foi possível preparar o corpo físico/);
   assert.equal(actorDisposed, 1);
   assert.equal(runtime.getPreparedActor(profile.id), null);
 });
