@@ -15,7 +15,6 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  * e libera suas funções de tripulante somente após a sequência positrônica.
  */
 export function createAlexiaCrewRuntimeSystem({
-  getActor,
   characterRuntimeManager = null,
   isPlayerControlled = () => false,
   floorY = 8.91,
@@ -26,7 +25,7 @@ export function createAlexiaCrewRuntimeSystem({
   isFollowPositionBlocked = () => false,
   isFollowPositionValid = () => true
 } = {}) {
-  if (typeof getActor !== 'function' || typeof isPlayerControlled !== 'function') {
+  if (typeof isPlayerControlled !== 'function') {
     throw new TypeError('A fábrica do corpo físico da Alexia não foi fornecida.');
   }
 
