@@ -1197,6 +1197,11 @@ async function startGame() {
         memoryManager: memoryManagerSystem,
         audioManager,
         getAlexiaCharacter: () => alexiaCharacter,
+        getAlexiaFollowTarget: () => activeCharacterProfileId !== 'alexia-crew' &&
+          characterModel?.group && !characterInWorldFrame && !nearbyElevator && activeDeckIndex === 0
+            ? characterModel.group.position : null,
+        isAlexiaFollowPositionBlocked: position => isCharacterPositionBlocked(position, 0),
+        isAlexiaFollowPositionValid: position => isCharacterInsideDeck(position, 0),
         characterManager,
         onCharacterProfileChange: profile => {
           state.character = profile?.name || state.character;
@@ -1855,7 +1860,7 @@ async function init3D() {
       } else if (action === 'power-off') {
         const result = alexiaCrewController?.powerOff?.();
         alexiaFollowing = false;
-        alexiaCharacter?.core?.setMovement?.(0, 0);
+        alexiaCrewController?.setFollowing?.(false);
         alexiaInteractionMenu?.setFollowing?.(false);
         alexiaInteractionMenu?.setPowered?.(false);
         toast(result?.ok
@@ -1867,11 +1872,12 @@ async function init3D() {
           return;
         }
         alexiaFollowing = true;
+        alexiaCrewController?.setFollowing?.(true);
         alexiaInteractionMenu?.setFollowing?.(true);
         toast('Alexia vai acompanhar você.');
       } else if (action === 'stop-follow') {
         alexiaFollowing = false;
-        alexiaCharacter?.core?.setMovement?.(0, 0);
+        alexiaCrewController?.setFollowing?.(false);
         alexiaInteractionMenu?.setFollowing?.(false);
         toast('Alexia permanecerá onde está.');
       }
@@ -2531,25 +2537,6 @@ function updateAlexiaInteraction(dt = 0) {
   const distanceSquared = characterModel.group.position.distanceToSquared(alexiaCharacter.group.position);
   const available = distanceSquared <= 3.6 * 3.6;
   nearbyAlexiaInteraction = available;
-  if (alexiaFollowing && alexiaCrewController?.isOnline?.()) {
-    const from = alexiaCharacter.group.position, target = characterModel.group.position;
-    const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
-    if (distance > 1.45) {
-      const followDelta = Math.min(Math.max(0, dt), (distance - 1.35) / 2.25);
-      const displacement = alexiaCharacter.group.userData?.positronicKernel?.movementDelta?.(
-        dx / distance, -dz / distance, 2.25, followDelta
-      ) || [dx / distance * 2.25 * followDelta, dz / distance * 2.25 * followDelta];
-      const nextX = from.x + displacement[0];
-      const nextZ = from.z + displacement[1];
-      const previousX = from.x, previousZ = from.z;
-      from.x = nextX;
-      if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.x = previousX;
-      from.z = nextZ;
-      if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.z = previousZ;
-      alexiaCharacter.group.rotation.y = Math.atan2(-dx, -dz);
-      alexiaCharacter.core?.setMovement?.(0, 1);
-    } else alexiaCharacter.core?.setMovement?.(0, 0);
-  }
   if (available) {
     if (button) {
       button.disabled = false; button.dataset.interaction = 'alexia';
