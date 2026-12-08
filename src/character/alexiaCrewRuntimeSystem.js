@@ -234,7 +234,7 @@ export function createAlexiaCrewRuntimeSystem({
         return;
       }
       const dt = Math.max(0, Number(deltaSeconds) || 0);
-      if (following) {
+      if (following && moveTimeRemaining <= 0) {
         const target = getFollowTarget?.();
         const position = actor.group.position;
         if (target && ['x', 'z'].every(axis => Number.isFinite(target[axis]))) {
