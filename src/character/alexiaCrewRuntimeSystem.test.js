@@ -35,6 +35,34 @@ function makeActor() {
   return actor;
 }
 
+function makeRuntimeManager(actor, onPrepare = () => {}) {
+  return {
+    prepareProfile(id) {
+      onPrepare(id);
+      actor.initialize?.();
+      return actor;
+    },
+    setPreparedActorTransform(id, transform = {}) {
+      if (transform.position) {
+        const position = actor.group.position;
+        if (typeof position.set === 'function') position.set(transform.position.x, transform.position.y, transform.position.z);
+        else Object.assign(position, transform.position);
+      }
+      if (Number.isFinite(transform.rotationY)) actor.group.rotation.y = transform.rotationY;
+      if (transform.movement) actor.core?.setMovement?.(transform.movement.x, transform.movement.y);
+      return { accepted: true };
+    },
+    setPreparedActorMovement(id, x, y) {
+      actor.core?.setMovement?.(x, y);
+      return { accepted: true };
+    },
+    updatePreparedActor(id, dt, environment) {
+      actor.update?.(dt, environment);
+      return { accepted: true };
+    }
+  };
+}
+
 function makeAI() {
   const database = { messages: [], knowledge: [], observations: [], diagnostics: [], actions: [], branchMemories: { reasoning: [], perception: [], learning: [], planning: [], navigation: [], engineering: [], communication: [], mobility: [], diagnostics: [], security: [] }, sharedMemories: [] };
   return {
@@ -55,15 +83,10 @@ test('Alexia permanece desligada até o acionamento e inicializa consciência an
   const context = { shipComputerAI: ai };
   let prepared = 0;
   const runtime = createAlexiaCrewRuntimeSystem({
-    getActor: () => actor,
-    characterRuntimeManager: {
-      prepareProfile(id) {
-        assert.equal(id, 'alexia-crew');
-        prepared += 1;
-        actor.initialize();
-        return actor;
-      }
-    }
+    characterRuntimeManager: makeRuntimeManager(actor, id => {
+      assert.equal(id, 'alexia-crew');
+      prepared += 1;
+    })
   });
   runtime.initialize(context);
 
@@ -83,7 +106,7 @@ test('Alexia permanece desligada até o acionamento e inicializa consciência an
 test('comandos de movimento da tripulante têm duração limitada e podem ser interrompidos', () => {
   const actor = makeActor();
   const context = { shipComputerAI: makeAI() };
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const runtime = createAlexiaCrewRuntimeSystem({ characterRuntimeManager: makeRuntimeManager(actor), moveSpeed: 2 });
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
 
@@ -105,7 +128,7 @@ test('comandos de movimento da tripulante têm duração limitada e podem ser in
 test('desligamento encerra apenas a tripulação e preserva o ator sob propriedade do Character Runtime Manager', () => {
   const actor = makeActor();
   const ai = makeAI();
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor });
+  const runtime = createAlexiaCrewRuntimeSystem({ characterRuntimeManager: makeRuntimeManager(actor) });
   const context = { shipComputerAI: ai };
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
@@ -143,7 +166,7 @@ test('a tripulante deixa de executar autonomia enquanto está sob controle do jo
   let updates = 0;
   actor.update = () => { updates += 1; };
   const runtime = createAlexiaCrewRuntimeSystem({
-    getActor: () => actor,
+    characterRuntimeManager: makeRuntimeManager(actor),
     isPlayerControlled: () => playerControlled
   });
   const context = { shipComputerAI: makeAI() };
@@ -166,7 +189,7 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   const actor = makeActor();
   let playerControlled = false;
   const runtime = createAlexiaCrewRuntimeSystem({
-    getActor: () => actor,
+    characterRuntimeManager: makeRuntimeManager(actor),
     isPlayerControlled: () => playerControlled,
     moveSpeed: 2
   });
