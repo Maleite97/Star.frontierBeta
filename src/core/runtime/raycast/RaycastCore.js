@@ -25,7 +25,10 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
 
     const entry = { name, branch, priority: Number.isFinite(priority) ? priority : 0 };
     branches.set(name, entry);
-    return () => branches.delete(name);
+    return () => {
+      if (branches.get(name) !== entry) return false;
+      return branches.delete(name);
+    };
   }
 
   function castFromCamera({ camera, ndc = { x: 0, y: 0 }, context = {} } = {}) {
