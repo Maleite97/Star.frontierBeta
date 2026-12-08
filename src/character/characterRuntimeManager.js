@@ -165,6 +165,44 @@ export function createCharacterRuntimeManager({
     getPreparedActor(profileId) {
       return preparedActors.get(String(profileId)) || null;
     },
+    setPreparedActorTransform(profileId, transform = {}) {
+      const actor = preparedActors.get(String(profileId));
+      const position = actor?.group?.position;
+      if (!position) return { accepted: false, reason: 'actor-not-prepared' };
+      const next = transform.position;
+      if (next && ['x', 'y', 'z'].every(axis => Number.isFinite(next[axis]))) {
+        position.set?.(next.x, next.y, next.z);
+        if (typeof position.set !== 'function') {
+          position.x = next.x; position.y = next.y; position.z = next.z;
+        }
+      }
+      if (Number.isFinite(transform.rotationY) && actor.group.rotation) {
+        actor.group.rotation.y = transform.rotationY;
+      }
+      if (transform.movement && actor.core?.setMovement) {
+        actor.core.setMovement(
+          Number(transform.movement.x) || 0,
+          Number(transform.movement.y) || 0
+        );
+      }
+      return { accepted: true, actor };
+    },
+    updatePreparedActor(profileId, deltaSeconds, environment = {}) {
+      const actor = preparedActors.get(String(profileId));
+      if (!actor || typeof actor.update !== 'function') {
+        return { accepted: false, reason: 'actor-not-prepared' };
+      }
+      actor.update(Math.max(0, Number(deltaSeconds) || 0), environment);
+      return { accepted: true };
+    },
+    setPreparedActorMovement(profileId, x = 0, y = 0) {
+      const actor = preparedActors.get(String(profileId));
+      if (!actor?.core || typeof actor.core.setMovement !== 'function') {
+        return { accepted: false, reason: 'actor-not-prepared' };
+      }
+      actor.core.setMovement(Number(x) || 0, Number(y) || 0);
+      return { accepted: true };
+    },
     getActiveProfile() {
       return activeProfile ? { ...activeProfile } : null;
     },
