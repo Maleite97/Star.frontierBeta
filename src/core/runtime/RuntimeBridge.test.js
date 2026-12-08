@@ -256,3 +256,31 @@ test('RuntimeBridge invokes browser animation APIs with the global receiver', as
   assert.equal(callbacks.size, 0);
   await bridge.shutdown();
 });
+
+test('RuntimeBridge disposes systems in reverse registration order after shutdown', async () => {
+  const bridge = createRuntimeBridge(createFakeKernel());
+  const calls = [];
+  bridge.registerSystem('first', {
+    initialize: () => calls.push('first:init'),
+    shutdown: () => calls.push('first:stop'),
+    dispose: () => calls.push('first:dispose')
+  });
+  bridge.registerSystem('second', {
+    initialize: () => calls.push('second:init'),
+    shutdown: () => calls.push('second:stop'),
+    dispose: () => calls.push('second:dispose')
+  });
+
+  await bridge.initialize();
+  await bridge.dispose();
+
+  assert.deepEqual(calls, [
+    'first:init',
+    'second:init',
+    'second:stop',
+    'first:stop',
+    'second:dispose',
+    'first:dispose'
+  ]);
+  assert.equal(bridge.status, 'disposed');
+});
