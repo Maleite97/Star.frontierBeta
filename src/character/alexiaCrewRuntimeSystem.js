@@ -40,22 +40,16 @@ export function createAlexiaCrewRuntimeSystem({
     if (characterRuntimeManager?.setPreparedActorMovement) {
       return characterRuntimeManager.setPreparedActorMovement('alexia-crew', x, y);
     }
-    actor?.core?.setMovement?.(x, y);
-    return { accepted: Boolean(actor) };
+    return { accepted: false, reason: 'character-runtime-manager-unavailable' };
   }
 
   function setTransform(position, rotationY, movement) {
-    if (characterRuntimeManager?.setPreparedActorTransform) {
-      return characterRuntimeManager.setPreparedActorTransform('alexia-crew', {
-        position, rotationY, movement
-      });
+    if (!characterRuntimeManager?.setPreparedActorTransform) {
+      return { accepted: false, reason: 'character-runtime-manager-unavailable' };
     }
-    if (!actor?.group?.position) return { accepted: false, reason: 'actor-unavailable' };
-    actor.group.position.set?.(position.x, position.y, position.z);
-    if (typeof actor.group.position.set !== 'function') Object.assign(actor.group.position, position);
-    if (Number.isFinite(rotationY)) actor.group.rotation.y = rotationY;
-    if (movement) actor.core?.setMovement?.(movement.x, movement.y);
-    return { accepted: true };
+    return characterRuntimeManager.setPreparedActorTransform('alexia-crew', {
+      position, rotationY, movement
+    });
   }
 
   function stop() {
@@ -247,7 +241,6 @@ export function createAlexiaCrewRuntimeSystem({
               dx / distance, -dz / distance, moveSpeed, step
             ) || [dx / distance * moveSpeed * step, dz / distance * moveSpeed * step];
             const next = { x: position.x + displacement[0], y: position.y, z: position.z + displacement[1] };
-            const previous = { x: position.x, y: position.y, z: position.z };
             if (!isFollowPositionBlocked?.(next) && isFollowPositionValid?.(next)) {
               setTransform(next, Math.atan2(-dx, -dz), { x: 0, y: 1 });
             } else {
@@ -279,13 +272,9 @@ export function createAlexiaCrewRuntimeSystem({
         moveTimeRemaining = Math.max(0, moveTimeRemaining - dt);
         if (moveTimeRemaining === 0) stop();
       }
-      if (characterRuntimeManager?.updatePreparedActor) {
-        characterRuntimeManager.updatePreparedActor('alexia-crew', dt, {
-          position: actor.group.position, floorY
-        });
-      } else {
-        actor.update(dt, { position: actor.group.position, floorY });
-      }
+      characterRuntimeManager.updatePreparedActor('alexia-crew', dt, {
+        position: actor.group.position, floorY
+      });
     },
     shutdown(context = {}) {
       activation?.powerOff();
