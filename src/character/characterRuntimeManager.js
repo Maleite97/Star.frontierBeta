@@ -63,6 +63,13 @@ export function createCharacterRuntimeManager({
     const prepared = prepareActor(actor, profile);
     if (prepared === false) return null;
     preparedActors.set(profile.id, actor);
+    const eventType = 'starfrontier:character-actor-prepared';
+    const EventCtor = documentRef?.defaultView?.CustomEvent || globalThis.CustomEvent;
+    if (typeof EventCtor === 'function') {
+      documentRef?.dispatchEvent?.(new EventCtor(eventType, { detail: { profileId: profile.id } }));
+    } else {
+      documentRef?.dispatch?.(eventType, { profileId: profile.id });
+    }
     return actor;
   }
 
