@@ -1196,7 +1196,6 @@ async function startGame() {
         cameraRuntime: cameraRuntimeSystem,
         memoryManager: memoryManagerSystem,
         audioManager,
-        getAlexiaCharacter: () => alexiaCharacter,
         getAlexiaFollowTarget: () => activeCharacterProfileId !== 'alexia-crew' &&
           characterModel?.group && !characterInWorldFrame && !nearbyElevator && activeDeckIndex === 0
             ? characterModel.group.position : null,
@@ -1239,7 +1238,10 @@ async function startGame() {
           },
           resolveActor: profile => {
             if (profile.id === 'player-primary') return playerCharacterActor || null;
-            if (profile.id === 'alexia-crew') return alexiaCharacter;
+            if (profile.id === 'alexia-crew') {
+              if (!alexiaCharacter) alexiaCharacter = world.createAlexiaCharacter?.() || null;
+              return alexiaCharacter;
+            }
             let actor = runtimeCharacterActors.get(profile.id);
             if (!actor && profile.id !== 'player-primary' && profile.id !== 'alexia-crew') {
               actor = createCharacterSystem({
@@ -1305,6 +1307,7 @@ async function startGame() {
           onDispose: () => {
             playerCharacterActor?.dispose?.();
             alexiaCharacter?.dispose?.();
+            alexiaCharacter = null;
             for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
             runtimeCharacterActors.clear();
           },
