@@ -95,7 +95,9 @@ export function createCharacterRuntimeManager({
     const preparedIds = [];
 
     for (const profile of initialProfiles) {
-      const actor = resolveAndPrepare(profile);
+      const actor = profile.id === activeProfile?.id
+        ? resolveAndPrepare(profile)
+        : prepareProfile(profile);
       if (!actor) {
         throw new Error('Não foi possível preparar o corpo físico de ' + profile.id + ' no nascimento coordenado.');
       }
