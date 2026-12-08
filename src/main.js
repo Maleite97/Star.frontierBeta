@@ -1716,6 +1716,17 @@ function addShipBox(parent, geometry, material, position, rotation = { x: 0, y: 
 }
 
 async function init3D() {
+  characterModel = null;
+  playerCharacterActor = null;
+  alexiaCharacter = null;
+  characterAnimator = null;
+  characterWeaponController = null;
+  characterPhysics = null;
+  playerCharacterModel = null;
+  playerCharacterAnimator = null;
+  playerCharacterWeaponController = null;
+  playerCharacterPhysics = null;
+
   const world = await createGameWorld({
     THREE,
     state,
@@ -1769,13 +1780,7 @@ async function init3D() {
     externalElevator,
     nearbyElevator,
     activeDeckIndex,
-    characterModel,
-    playerCharacterActor,
-    terrestrialTransportBase,
-    alexiaCharacter,
-    characterAnimator,
-    characterWeaponController,
-    characterPhysics
+    terrestrialTransportBase
   } = world);
 
   alexiaEquipment = createCharacterEquipmentSystem(createAlexiaInventoryStateAdapter(), {
