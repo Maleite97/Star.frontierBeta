@@ -83,7 +83,11 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     runtime.registerSystem('character-runtime-manager', characterRuntimeManager);
   }
   if (characterManager && characterActors?.resolveActor) {
-    runtime.registerSystem('character-identity', createCharacterIdentityRuntimeSystem({ entityManager, characterManager, resolveActor: characterActors.resolveActor }));
+    runtime.registerSystem('character-identity', createCharacterIdentityRuntimeSystem({
+      entityManager,
+      characterManager,
+      getPreparedActor: profileId => characterRuntimeManager?.getPreparedActor(profileId) || null
+    }));
   }
   runtime.registerSystem('world', createWorldRuntimeSystem(world));
   const shipComputerRuntime = shipComputer && typeof shipComputer.registerSystems === 'function'
