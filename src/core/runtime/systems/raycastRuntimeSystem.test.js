@@ -65,5 +65,14 @@ test('Raycast Runtime atualiza o alvo observado pela mira central sem depender d
 
   assert.equal(system.service.getLastHit()?.id, 'character:player');
   assert.equal(system.service.getLastHit()?.branch, 'characters');
+
+  // A mesma consulta também deve reconhecer Alexia, sem depender de quem está ativo.
+  camera.position.set(4, 0, 5);
+  camera.lookAt(4, 0, 0);
+  camera.updateMatrixWorld(true);
+  system.update(1 / 60, { getCamera: () => camera });
+
+  assert.equal(system.service.getLastHit()?.id, 'character:alexia');
+  assert.equal(system.service.getLastHit()?.branch, 'characters');
   system.dispose();
 });
