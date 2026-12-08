@@ -34,7 +34,42 @@ function orbitalKernels() {
 
 const dependencies = () => {
   const kernels = orbitalKernels();
+  const profiles = [
+    { id: 'player-primary', name: 'Max', data: {} },
+    { id: 'alexia-crew', name: 'Alexia', data: {} }
+  ];
+  const registry = new Map(profiles.map(profile => [profile.id, profile]));
+  const characterActors = {
+    manager: {
+      list: () => [...registry.values()],
+      getActive: () => registry.get('player-primary'),
+      get: id => registry.get(id) || null,
+      update(id, changes) {
+        const current = registry.get(id);
+        if (!current) return { accepted: false };
+        registry.set(id, { ...current, ...changes });
+        return { accepted: true };
+      }
+    },
+    resolveActor: profile => ({
+      group: {
+        position: {
+          x: 0, y: 0, z: 0,
+          set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+        },
+        rotation: { y: 0 },
+        userData: {}
+      },
+      core: {
+        snapshot: () => ({ initialized: true }),
+        setMovement() {}
+      },
+      initialize() {},
+      update() {}
+    })
+  };
   return {
+    characterActors,
     character: { core: { initialize() {} } },
     world: { isReady: () => true, initializeWorld() {} },
     shipComputer: { registerSystems() {}, boot() {} },
@@ -58,12 +93,25 @@ test('game runtime systems are registered in deterministic lifecycle order', () 
   registerGameRuntimeSystems(runtime, dependencies());
 
   assert.deepEqual(runtime.systems.map(system => system.name), [
-    'entity-manager', 'character', 'world', 'ship-computer', 'alexia-crew',
-    'warp-core-power', 'gameplay', 'deflector-core', 'orbital-physics'
+    'entity-manager', 'character', 'character-runtime-manager', 'world',
+    'ship-computer', 'alexia-crew', 'warp-core-power', 'gameplay',
+    'deflector-core', 'orbital-physics'
   ]);
-  assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 20, 30, 40, 39, 40, 45, 45]);
+  assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 25, 20, 30, 40, 39, 40, 45, 45]);
 });
 
+
+
+test('não registra o sistema físico da Alexia quando o gerenciador central não foi fornecido', () => {
+  const runtime = fakeRuntime();
+  const deps = dependencies();
+  delete deps.characterActors;
+
+  registerGameRuntimeSystems(runtime, deps);
+
+  assert.equal(runtime.systems.some(system => system.name === 'character-runtime-manager'), false);
+  assert.equal(runtime.systems.some(system => system.name === 'alexia-crew'), false);
+});
 
 test('Runtime registra o gerenciador central após o Ship Computer usando a IA de bordo existente', () => {
   const runtime = fakeRuntime();

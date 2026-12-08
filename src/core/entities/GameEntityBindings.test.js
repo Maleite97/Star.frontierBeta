@@ -77,3 +77,34 @@ test('registra o corpo físico da Alexia como tripulante separado do jogador', (
   assert.notEqual(bindings.getObject('character:player'), bindings.getObject('character:alexia'));
   assert.equal(manager.relations.getFrom('character:alexia', 'aboard')[0].targetId, 'ship:exploration');
 });
+
+
+test('vincula objeto de personagem preparado depois do registro inicial do mundo', () => {
+  const manager = new EntityManager({ idFactory: () => 'generated', eventEmitter: () => {} });
+  const bindings = registerGameWorldEntities(manager, { ship: object3D('ship') });
+  manager.create({ id: 'character:alexia', type: 'character', name: 'Alexia' });
+  const actor = object3D('alexia-runtime-actor');
+
+  assert.equal(bindings.getObject('character:alexia'), null);
+  assert.equal(bindings.bindObject('character:alexia', actor), true);
+  assert.equal(bindings.getObject('character:alexia'), actor);
+  assert.equal(bindings.getEntityId(actor), 'character:alexia');
+  assert.equal(bindings.unbindObject('character:alexia', {}), false);
+  assert.equal(bindings.unbindObject('character:alexia', actor), true);
+  assert.equal(bindings.getObject('character:alexia'), null);
+  assert.equal(bindings.getEntityId(actor), null);
+});
+
+test('substitui vínculo antigo sem deixar referência reversa obsoleta', () => {
+  const manager = new EntityManager({ idFactory: () => 'generated', eventEmitter: () => {} });
+  manager.create({ id: 'character:alexia', type: 'character', name: 'Alexia' });
+  const bindings = registerGameWorldEntities(manager);
+  const first = object3D('first');
+  const second = object3D('second');
+
+  assert.equal(bindings.bindObject('character:alexia', first), true);
+  assert.equal(bindings.bindObject('character:alexia', second), true);
+  assert.equal(bindings.getObject('character:alexia'), second);
+  assert.equal(bindings.getEntityId(first), null);
+  assert.equal(bindings.getEntityId(second), 'character:alexia');
+});

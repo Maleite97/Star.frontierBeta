@@ -82,18 +82,19 @@ function drawNameplate(context, profile, identity) {
 export function createCharacterIdentityRuntimeSystem({
   entityManager,
   characterManager,
-  resolveActor,
+  getPreparedActor,
   three = THREE,
   documentRef = globalThis.document
 } = {}) {
   if (!entityManager || typeof entityManager.get !== 'function' ||
       typeof entityManager.create !== 'function' || typeof entityManager.update !== 'function' ||
-      typeof characterManager?.list !== 'function' || typeof resolveActor !== 'function') {
+      typeof characterManager?.list !== 'function' || typeof getPreparedActor !== 'function') {
     throw new TypeError('O registro de identidade precisa dos gerenciadores de entidades e personagens.');
   }
 
   const nameplates = new Map();
   const registeredProfiles = new Map();
+  let entityBindings = null;
   let initialized = false;
 
   function attachNameplate(profile, actor, identity) {
@@ -143,7 +144,7 @@ export function createCharacterIdentityRuntimeSystem({
   function syncProfile(profile, activeId = characterManager.getActiveId?.()) {
     if (!profile || typeof profile.id !== 'string' || !profile.id) return null;
     const identity = identityFor(profile);
-    const actor = resolveActor(profile);
+    const actor = getPreparedActor(profile.id);
     const active = activeId === profile.id;
     const existing = entityManager.get(identity.entityId);
     const previousMetadata = existing?.metadata && typeof existing.metadata === 'object'
@@ -184,7 +185,9 @@ export function createCharacterIdentityRuntimeSystem({
     registeredProfiles.set(profile.id, identity.entityId);
 
     if (actor?.group) {
+      entityBindings?.bindObject?.(identity.entityId, actor.group);
       actor.group.userData ||= {};
+
       actor.group.userData.entityId = identity.entityId;
       actor.group.userData.characterIdentity = {
         ...identity,
@@ -192,6 +195,8 @@ export function createCharacterIdentityRuntimeSystem({
         kind: profile.kind
       };
       attachNameplate(profile, actor, identity);
+    } else {
+      entityBindings?.unbindObject?.(identity.entityId);
     }
 
     const locationId = hasSession
@@ -214,6 +219,7 @@ export function createCharacterIdentityRuntimeSystem({
     const liveProfileIds = new Set(profiles.map(profile => profile.id));
     for (const [profileId, entityId] of registeredProfiles) {
       if (liveProfileIds.has(profileId)) continue;
+      entityBindings?.unbindObject?.(entityId);
       const entry = nameplates.get(profileId);
       if (entry) {
         entry.group.remove(entry.sprite);
@@ -236,14 +242,20 @@ export function createCharacterIdentityRuntimeSystem({
     syncAll(characterManager.getActiveId?.());
   }
 
+  function handleActorPrepared() {
+    syncAll(characterManager.getActiveId?.());
+  }
+
   return {
     priority: 28,
-    initialize() {
+    initialize(context = {}) {
       if (initialized) return false;
       initialized = true;
+      entityBindings = context.entityBindings || null;
       syncAll();
       documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
       documentRef?.addEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
+      documentRef?.addEventListener?.('starfrontier:character-actor-prepared', handleActorPrepared);
       return true;
     },
     syncAll,
@@ -263,6 +275,8 @@ export function createCharacterIdentityRuntimeSystem({
       if (!initialized) return false;
       documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
       documentRef?.removeEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
+      documentRef?.removeEventListener?.('starfrontier:character-actor-prepared', handleActorPrepared);
+      for (const entityId of registeredProfiles.values()) entityBindings?.unbindObject?.(entityId);
       for (const entry of nameplates.values()) {
         entry.group.remove(entry.sprite);
         entry.texture.dispose?.();
@@ -270,6 +284,7 @@ export function createCharacterIdentityRuntimeSystem({
       }
       nameplates.clear();
       registeredProfiles.clear();
+      entityBindings = null;
       initialized = false;
       return true;
     },

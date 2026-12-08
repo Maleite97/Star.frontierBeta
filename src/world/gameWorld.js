@@ -337,37 +337,29 @@ export async function createGameWorld({
   characterEquipment.initialize();
   // Max usa a mesma fachada de ator e ciclo de vida da Alexia, mas recebe
   // o núcleo lógico do jogador já criado pelo app para preservar integrações existentes.
-  const playerCharacterActor = createCharacterSystem({
+  const createPlayerCharacterActor = () => createCharacterSystem({
     model: { clothingColor: 0x526879 },
     core: characterCore,
     physics: { gravityKernel },
     initialHeight: 8.91,
     audio: false
   });
-  playerCharacterActor.initialize();
-  const characterModel = playerCharacterActor.model;
-  const characterAnimator = playerCharacterActor.animator;
-  const characterWeaponController = playerCharacterActor.weapon;
-  const characterPhysics = playerCharacterActor.physics;
-  characterModel.group.position.set(0, 8.91, -18);
-  characterModel.group.rotation.y = characterYaw;
-  shipVisual.add(characterModel.group);
-  characterCore.setGrounded(true);
-  characterAnimator.play('idle');
+  // Max e Alexia são construídos sob demanda pelo Character Runtime Manager.
 
   // O segundo ator é o corpo físico da Alexia. Seu core é independente do jogador;
   // a IA permanece única e será injetada pelo Runtime via Ship Computer.
-  const alexiaCharacter = createCharacterSystem({
-    model: { gender: 'female', android: true, clothingColor: 0x2f7188, hairColor: 0x202b35 },
-    physics: { gravityKernel },
-    initialHeight: 8.91,
-    audio: false
-  });
-  alexiaCharacter.group.userData.positronicKernel = positronicKernel;
-  alexiaCharacter.group.name = 'alexia-character-root';
-  alexiaCharacter.group.position.set(2.35, 8.91, -18);
-  alexiaCharacter.group.rotation.y = characterYaw + Math.PI / 2;
-  shipVisual.add(alexiaCharacter.group);
+  const createAlexiaCharacter = () => {
+    const actor = createCharacterSystem({
+      model: { gender: 'female', android: true, clothingColor: 0x2f7188, hairColor: 0x202b35 },
+      physics: { gravityKernel },
+      initialHeight: 8.91,
+      audio: false
+    });
+    actor.group.userData.positronicKernel = positronicKernel;
+    actor.group.name = 'alexia-character-root';
+    return actor;
+  };
+  // A fábrica é invocada exclusivamente pelo Character Runtime Manager ao preparar o perfil.
 
   const orbitSystem = createOrbitSystem({
     center: EARTH_WORLD_CENTER,
@@ -422,13 +414,9 @@ export async function createGameWorld({
     externalElevator,
     nearbyElevator,
     activeDeckIndex,
-    characterModel,
-    playerCharacterActor,
     characterProfile,
-    alexiaCharacter,
-    characterAnimator,
-    characterWeaponController,
-    characterPhysics
+    createPlayerCharacterActor,
+    createAlexiaCharacter
   };
   } catch (error) {
     try { shipFleetManager?.dispose?.(); } catch (disposeError) {

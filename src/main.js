@@ -1038,6 +1038,10 @@ function positionRenderDiagnosticCube(){
   renderDiagnostic.cube.updateMatrixWorld(true);
 }
 let runtimeBridge = null;
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  void runtimeBridge?.dispose();
+});
 let cameraRuntimeInput = null;
 let cameraRuntimeService = null;
 let npcReady = false;
@@ -1262,7 +1266,11 @@ async function startGame() {
         cameraRuntime: cameraRuntimeSystem,
         memoryManager: memoryManagerSystem,
         audioManager,
-        getAlexiaCharacter: () => alexiaCharacter,
+        getAlexiaFollowTarget: () => activeCharacterProfileId !== 'alexia-crew' &&
+          characterModel?.group && !characterInWorldFrame && !nearbyElevator && activeDeckIndex === 0
+            ? characterModel.group.position : null,
+        isAlexiaFollowPositionBlocked: position => isCharacterPositionBlocked(position, 0),
+        isAlexiaFollowPositionValid: position => isCharacterInsideDeck(position, 0),
         characterManager,
         onCharacterProfileChange: profile => {
           state.character = profile?.name || state.character;
@@ -1270,18 +1278,23 @@ async function startGame() {
         },
         characterActors: {
           manager: characterManager,
-          resolveActor: profile => {
-            if (profile.id === 'player-primary') return playerCharacterActor || null;
-            if (profile.id === 'alexia-crew') return alexiaCharacter;
-            let actor = runtimeCharacterActors.get(profile.id);
-            if (!actor && profile.id !== 'player-primary' && profile.id !== 'alexia-crew') {
-              actor = createCharacterSystem({
-                model: profile.data?.appearance || {},
-                physics: { gravityKernel },
-                initialHeight: playerCharacterModel?.group?.position?.y ?? 8.91,
-                audio: false
-              });
-              actor.initialize();
+          prepareActor: (actor, profile) => {
+            // Toda inicialização, posição inicial e integração física passam por
+            // este ponto, sob autoridade exclusiva do Character Runtime Manager.
+            actor.initialize();
+            if (profile.id === 'player-primary') {
+              shipVisual?.add(actor.group);
+              actor.group.position.set(0, 8.91, -18);
+              actor.group.rotation.y = characterYaw;
+              actor.core?.setGrounded?.(true);
+              actor.animator?.play?.('idle');
+            } else if (profile.id === 'alexia-crew') {
+              shipVisual?.add(actor.group);
+              if (!profile.data?.session) {
+                actor.group.position.set(2.35, 8.91, -18);
+                actor.group.rotation.y = characterYaw + Math.PI / 2;
+              }
+            } else {
               const source = playerCharacterModel?.group || characterModel?.group;
               const parent = source?.parent || (characterInWorldFrame ? scene : shipVisual) || scene;
               if (source) {
@@ -1290,6 +1303,34 @@ async function startGame() {
               }
               parent?.add(actor.group);
               actor.group.visible = false;
+            }
+            return actor.core?.snapshot?.()?.initialized !== false;
+          },
+          resolveActor: profile => {
+            if (profile.id === 'player-primary') {
+              if (!playerCharacterActor) {
+                playerCharacterActor = world.createPlayerCharacterActor?.() || null;
+                if (playerCharacterActor) {
+                  playerCharacterModel = playerCharacterActor.model || playerCharacterActor;
+                  playerCharacterAnimator = playerCharacterActor.animator || null;
+                  playerCharacterWeaponController = playerCharacterActor.weapon || null;
+                  playerCharacterPhysics = playerCharacterActor.physics || null;
+                }
+              }
+              return playerCharacterActor;
+            }
+            if (profile.id === 'alexia-crew') {
+              if (!alexiaCharacter) alexiaCharacter = world.createAlexiaCharacter?.() || null;
+              return alexiaCharacter;
+            }
+            let actor = runtimeCharacterActors.get(profile.id);
+            if (!actor && profile.id !== 'player-primary' && profile.id !== 'alexia-crew') {
+              actor = createCharacterSystem({
+                model: profile.data?.appearance || {},
+                physics: { gravityKernel },
+                initialHeight: playerCharacterModel?.group?.position?.y ?? 8.91,
+                audio: false
+              });
               runtimeCharacterActors.set(profile.id, actor);
             }
             return actor || null;
@@ -1345,8 +1386,12 @@ async function startGame() {
             if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
           },
           onDispose: () => {
-            playerCharacterActor?.dispose?.();
-            for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
+            playerCharacterActor = null;
+            alexiaCharacter = null;
+            playerCharacterModel = null;
+            playerCharacterAnimator = null;
+            playerCharacterWeaponController = null;
+            playerCharacterPhysics = null;
             runtimeCharacterActors.clear();
           },
           onActivate: (actor, profile, previousActor, previousProfile) => {
@@ -1403,7 +1448,10 @@ async function startGame() {
         },
         isAlexiaPlayerControlled: () => activeCharacterProfileId === 'alexia-crew',
 
-        onAlexiaCrewReady: controller => { alexiaCrewController = controller; },
+        onAlexiaCrewReady: controller => {
+          alexiaCrewController = controller;
+          alexiaEquipment?.refreshVisuals?.();
+        },
         shipManagementTerminal,
         onDeflectorCreated: deflectorRuntime => { window.__starFrontierDeflectorRuntime = deflectorRuntime; },
         readDeflectorInputs: () => {
@@ -1749,6 +1797,17 @@ function addShipBox(parent, geometry, material, position, rotation = { x: 0, y: 
 }
 
 async function init3D() {
+  characterModel = null;
+  playerCharacterActor = null;
+  alexiaCharacter = null;
+  characterAnimator = null;
+  characterWeaponController = null;
+  characterPhysics = null;
+  playerCharacterModel = null;
+  playerCharacterAnimator = null;
+  playerCharacterWeaponController = null;
+  playerCharacterPhysics = null;
+
   const world = await createGameWorld({
     THREE,
     state,
@@ -1802,19 +1861,8 @@ async function init3D() {
     externalElevator,
     nearbyElevator,
     activeDeckIndex,
-    characterModel,
-    playerCharacterActor,
-    terrestrialTransportBase,
-    alexiaCharacter,
-    characterAnimator,
-    characterWeaponController,
-    characterPhysics
+    terrestrialTransportBase
   } = world);
-
-  playerCharacterModel = characterModel;
-  playerCharacterAnimator = characterAnimator;
-  playerCharacterWeaponController = characterWeaponController;
-  playerCharacterPhysics = characterPhysics;
 
   alexiaEquipment = createCharacterEquipmentSystem(createAlexiaInventoryStateAdapter(), {
     applyVisual(slot, itemId) {
@@ -1917,7 +1965,7 @@ async function init3D() {
       } else if (action === 'power-off') {
         const result = alexiaCrewController?.powerOff?.();
         alexiaFollowing = false;
-        alexiaCharacter?.core?.setMovement?.(0, 0);
+        alexiaCrewController?.setFollowing?.(false);
         alexiaInteractionMenu?.setFollowing?.(false);
         alexiaInteractionMenu?.setPowered?.(false);
         toast(result?.ok
@@ -1929,11 +1977,12 @@ async function init3D() {
           return;
         }
         alexiaFollowing = true;
+        alexiaCrewController?.setFollowing?.(true);
         alexiaInteractionMenu?.setFollowing?.(true);
         toast('Alexia vai acompanhar você.');
       } else if (action === 'stop-follow') {
         alexiaFollowing = false;
-        alexiaCharacter?.core?.setMovement?.(0, 0);
+        alexiaCrewController?.setFollowing?.(false);
         alexiaInteractionMenu?.setFollowing?.(false);
         toast('Alexia permanecerá onde está.');
       }
@@ -2595,25 +2644,6 @@ function updateAlexiaInteraction(dt = 0) {
   const distanceSquared = characterModel.group.position.distanceToSquared(alexiaCharacter.group.position);
   const available = distanceSquared <= 3.6 * 3.6;
   nearbyAlexiaInteraction = available;
-  if (alexiaFollowing && alexiaCrewController?.isOnline?.()) {
-    const from = alexiaCharacter.group.position, target = characterModel.group.position;
-    const dx = target.x - from.x, dz = target.z - from.z, distance = Math.hypot(dx, dz);
-    if (distance > 1.45) {
-      const followDelta = Math.min(Math.max(0, dt), (distance - 1.35) / 2.25);
-      const displacement = alexiaCharacter.group.userData?.positronicKernel?.movementDelta?.(
-        dx / distance, -dz / distance, 2.25, followDelta
-      ) || [dx / distance * 2.25 * followDelta, dz / distance * 2.25 * followDelta];
-      const nextX = from.x + displacement[0];
-      const nextZ = from.z + displacement[1];
-      const previousX = from.x, previousZ = from.z;
-      from.x = nextX;
-      if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.x = previousX;
-      from.z = nextZ;
-      if (isCharacterPositionBlocked(from, 0) || !isCharacterInsideDeck(from, 0)) from.z = previousZ;
-      alexiaCharacter.group.rotation.y = Math.atan2(-dx, -dz);
-      alexiaCharacter.core?.setMovement?.(0, 1);
-    } else alexiaCharacter.core?.setMovement?.(0, 0);
-  }
   if (available) {
     if (button) {
       button.disabled = false; button.dataset.interaction = 'alexia';

@@ -107,12 +107,14 @@ export function createRuntimeBridge(kernel) {
       validCallback(system.initialize, 'initialize');
       validCallback(system.update, 'update');
       validCallback(system.shutdown, 'shutdown');
+      validCallback(system.dispose, 'dispose');
 
       systems.push({
         name,
         initialize: system.initialize,
         update: system.update,
         shutdown: system.shutdown,
+        dispose: system.dispose,
         priority: Number.isFinite(system.priority) ? system.priority : 0,
         enabled: system.enabled !== false,
         sequence: systems.length
@@ -230,6 +232,13 @@ export function createRuntimeBridge(kernel) {
       if (disposed) return;
       stopFrameLoop();
       await shutdownInitializedSystems();
+      for (const entry of [...systems].reverse()) {
+        try {
+          await entry.dispose?.(context);
+        } catch (error) {
+          console.error('Falha ao descartar o sistema ' + entry.name + ':', error);
+        }
+      }
       kernel.stop();
       kernel.dispose?.();
       disposed = true;

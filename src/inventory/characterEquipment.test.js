@@ -228,3 +228,18 @@ test('inventário já migrado não recria carga de minério após o jogador tran
   const snapshot = system.initialize();
   assert.equal(snapshot.items.some(item => item.definitionId === 'ore.dilithium.raw'), false);
 });
+
+test('refreshVisuals reaplica o equipamento depois que o corpo físico fica disponível', () => {
+  const visuals = [];
+  const system = createSystem(createGameState(), {
+    applyVisual: (...args) => visuals.push(args)
+  });
+
+  assert.equal(system.refreshVisuals(), false);
+  system.initialize();
+  visuals.length = 0;
+
+  assert.equal(system.refreshVisuals(), true);
+  assert.equal(visuals.length, 7);
+  assert.ok(visuals.every(([slot]) => ['head', 'torso', 'hands', 'legs', 'feet', 'back', 'weapon'].includes(slot)));
+});

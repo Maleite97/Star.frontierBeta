@@ -4,11 +4,14 @@ import { createCharacterRuntimeManager } from './characterRuntimeManager.js';
 
 function createDocumentMock() {
   const listeners = new Map();
+  const events = [];
   return {
     listeners,
+    events,
     addEventListener(name, callback) { listeners.set(name, callback); },
     removeEventListener(name) { listeners.delete(name); },
     dispatch(name, detail) {
+      events.push({ name, detail });
       let prevented = false;
       listeners.get(name)?.({ detail, preventDefault() { prevented = true; } });
       return !prevented;
@@ -63,9 +66,46 @@ test('bloqueia a inicialização da gameplay quando o ator não fica pronto', ()
     documentRef
   });
 
-  assert.throws(() => runtime.initialize(), /não ficou pronto/);
+  assert.throws(() => runtime.initialize(), /Não foi possível preparar o corpo físico/);
   assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
   assert.equal(runtime.getActiveActor(), null);
+});
+
+test('prepara um perfil inativo sem ativá-lo e restaura sua sessão sob autoridade do Runtime', () => {
+  const calls = [];
+  const profiles = [
+    { id: 'max', name: 'Max', data: {} },
+    { id: 'alexia-crew', name: 'Alexia', data: { session: { marker: 'saved-session' } } }
+  ];
+  const manager = {
+    getActive: () => profiles[0],
+    get: id => profiles.find(profile => profile.id === id) || null,
+    update() {},
+    on() {},
+    updateListener() {}
+  };
+  const actors = new Map(profiles.map(profile => [profile.id, {
+    initialize() { calls.push(['initialize', profile.id]); },
+    core: { snapshot: () => ({ initialized: true }) }
+  }]));
+  const runtime = createCharacterRuntimeManager({
+    manager,
+    resolveActor: profile => actors.get(profile.id),
+    restoreSession: (actor, session, profile) => calls.push(['restore', profile.id, session?.marker || null])
+  });
+  runtime.initialize();
+  const alexia = runtime.prepareProfile('alexia-crew');
+  assert.equal(alexia, actors.get('alexia-crew'));
+  assert.equal(runtime.getSnapshot().activeProfileId, 'max');
+  assert.deepEqual(calls, [
+    ['initialize', 'max'],
+    ['restore', 'max', null],
+    ['initialize', 'alexia-crew'],
+    ['restore', 'alexia-crew', 'saved-session']
+  ]);
+  assert.equal(runtime.prepareProfile('alexia-crew'), alexia);
+  assert.equal(calls.filter(call => call[0] === 'initialize' && call[1] === 'alexia-crew').length, 1);
+  runtime.shutdown();
 });
 
 test('remove o listener no shutdown e aceita uma nova sessão do Runtime', () => {
@@ -133,4 +173,105 @@ test('persiste a sessão do personagem anterior e restaura a sessão do próximo
   ]);
   runtime.shutdown();
   assert.deepEqual(manager.get(second.id).data.session, { actorId: 'alexia', saved: true });
+});
+
+test('centraliza atualização e transformação física dos atores preparados e libera no dispose final', () => {
+  const profile = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  const position = {
+    x: 0, y: 0, z: 0,
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+  };
+  const actor = {
+    group: { position, rotation: { y: 0 } },
+    core: {
+      movement: null,
+      snapshot: () => ({ initialized: true }),
+      setMovement(x, y) { this.movement = { x, y }; }
+    },
+    initialize() {},
+    update(delta, environment) { this.lastUpdate = { delta, environment }; }
+  };
+  let disposed = 0;
+  let actorDisposed = 0;
+  actor.dispose = () => { actorDisposed += 1; };
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => actor,
+    onDispose: () => { disposed += 1; }
+  });
+
+  runtime.initialize();
+  assert.equal(runtime.setPreparedActorTransform(profile.id, {
+    position: { x: 3, y: 4, z: 5 },
+    rotationY: 1.25,
+    movement: { x: 0, y: 1 }
+  }).accepted, true);
+  assert.deepEqual({ x: position.x, y: position.y, z: position.z }, { x: 3, y: 4, z: 5 });
+  assert.equal(actor.group.rotation.y, 1.25);
+  assert.deepEqual(actor.core.movement, { x: 0, y: 1 });
+  assert.equal(runtime.updatePreparedActor(profile.id, 0.25, { floorY: 8.91 }).accepted, true);
+  assert.equal(actor.lastUpdate.delta, 0.25);
+  assert.equal(runtime.dispose(), true);
+  assert.equal(actorDisposed, 1);
+  assert.equal(disposed, 1);
+});
+
+test('descarta o ator quando a preparação física falha', () => {
+  const profile = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  let actorDisposed = 0;
+  const actor = {
+    initialize() {},
+    dispose() { actorDisposed += 1; }
+  };
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => actor,
+    prepareActor: () => false
+  });
+
+  assert.throws(() => runtime.initialize(), /Não foi possível preparar o corpo físico/);
+  assert.equal(actorDisposed, 1);
+  assert.equal(runtime.getPreparedActor(profile.id), null);
+});
+
+test('prepara Max e Alexia no mesmo nascimento antes de ativar o perfil escolhido', () => {
+  const profiles = [
+    { id: 'alexia-crew', name: 'Alexia', data: {} },
+    { id: 'player-primary', name: 'Max', data: {} }
+  ];
+  const registry = new Map(profiles.map(profile => [profile.id, profile]));
+  const manager = {
+    list: () => [...registry.values()],
+    getActive: () => registry.get('alexia-crew'),
+    get: id => registry.get(id) || null,
+    update(id, changes) {
+      const current = registry.get(id);
+      if (!current) return { accepted: false };
+      registry.set(id, { ...current, ...changes });
+      return { accepted: true };
+    }
+  };
+  const prepared = [];
+  const activated = [];
+  const actors = new Map(profiles.map(profile => [profile.id, {
+    id: profile.id,
+    initialize() { prepared.push(profile.id); },
+    core: { snapshot: () => ({ initialized: true }) }
+  }]));
+  const documentRef = createDocumentMock();
+  const runtime = createCharacterRuntimeManager({
+    manager,
+    documentRef,
+    resolveActor: profile => actors.get(profile.id),
+    onActivate: actor => activated.push(actor.id)
+  });
+
+  assert.equal(runtime.initialize(), true);
+  assert.deepEqual(prepared, ['player-primary', 'alexia-crew']);
+  assert.equal(runtime.getPreparedActor('player-primary'), actors.get('player-primary'));
+  assert.equal(runtime.getPreparedActor('alexia-crew'), actors.get('alexia-crew'));
+  assert.deepEqual(activated, ['alexia-crew']);
+  const birthEvent = documentRef.events.find(event => event.name === 'starfrontier:characters-born');
+  assert.deepEqual(birthEvent.detail.profileIds, ['player-primary', 'alexia-crew']);
+  runtime.shutdown();
 });

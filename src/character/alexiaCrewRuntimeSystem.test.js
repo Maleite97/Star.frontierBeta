@@ -35,8 +35,40 @@ function makeActor() {
   return actor;
 }
 
+function makeRuntimeManager(actor, onPrepare = () => {}) {
+  actor.initialize?.();
+  let reportedPrepared = false;
+  return {
+    getPreparedActor(id) {
+      if (id !== 'alexia-crew') return null;
+      if (!reportedPrepared) {
+        onPrepare(id);
+        reportedPrepared = true;
+      }
+      return actor;
+    },
+    setPreparedActorTransform(id, transform = {}) {
+      if (transform.position) {
+        const position = actor.group.position;
+        if (typeof position.set === 'function') position.set(transform.position.x, transform.position.y, transform.position.z);
+        else Object.assign(position, transform.position);
+      }
+      if (Number.isFinite(transform.rotationY)) actor.group.rotation.y = transform.rotationY;
+      if (transform.movement) actor.core?.setMovement?.(transform.movement.x, transform.movement.y);
+      return { accepted: true };
+    },
+    setPreparedActorMovement(id, x, y) {
+      actor.core?.setMovement?.(x, y);
+      return { accepted: true };
+    },
+    updatePreparedActor(id, dt, environment) {
+      actor.update?.(dt, environment);
+      return { accepted: true };
+    }
+  };
+}
+
 function makeAI() {
-  let boundController = null;
   const database = { messages: [], knowledge: [], observations: [], diagnostics: [], actions: [], branchMemories: { reasoning: [], perception: [], learning: [], planning: [], navigation: [], engineering: [], communication: [], mobility: [], diagnostics: [], security: [] }, sharedMemories: [] };
   return {
     snapshot: () => ({ status: 'online' }),
@@ -47,11 +79,6 @@ function makeAI() {
     recallBranchMemory: () => [],
     processMessage: () => ({ ok: true }),
     processUtterance: () => ({ ok: true }),
-    bindCrewController(controller) {
-      boundController = controller;
-      return { accepted: true, connected: Boolean(controller) };
-    },
-    getBoundController: () => boundController
   };
 }
 
@@ -59,19 +86,24 @@ test('Alexia permanece desligada até o acionamento e inicializa consciência an
   const actor = makeActor();
   const ai = makeAI();
   const context = { shipComputerAI: ai };
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor });
+  let prepared = 0;
+  const runtime = createAlexiaCrewRuntimeSystem({
+    characterRuntimeManager: makeRuntimeManager(actor, id => {
+      assert.equal(id, 'alexia-crew');
+      prepared += 1;
+    })
+  });
   runtime.initialize(context);
 
-  assert.equal(actor.initialized, false);
+  assert.equal(prepared, 1);
+  assert.equal(actor.initialized, true);
   assert.equal(context.alexiaCrew.getSnapshot().status, 'offline');
-  assert.equal(ai.getBoundController(), null);
   assert.equal(context.alexiaCrew.move({ direction: 'forward' }).reason, 'alexia-offline');
 
   const result = context.alexiaCrew.powerOn();
   assert.equal(result.ok, true);
   assert.equal(result.state, 'online');
-  assert.equal(actor.initialized, true);
-  assert.equal(ai.getBoundController(), context.alexiaCrew);
+  assert.equal(context.alexiaCrew.getSnapshot().status, 'online');
   assert.equal(context.alexiaCrew.getSnapshot().status, 'online');
   assert.equal(context.alexiaCrew.getSnapshot().activation.consciousness, 'restored');
 });
@@ -79,7 +111,7 @@ test('Alexia permanece desligada até o acionamento e inicializa consciência an
 test('comandos de movimento da tripulante têm duração limitada e podem ser interrompidos', () => {
   const actor = makeActor();
   const context = { shipComputerAI: makeAI() };
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const runtime = createAlexiaCrewRuntimeSystem({ characterRuntimeManager: makeRuntimeManager(actor), moveSpeed: 2 });
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
 
@@ -98,19 +130,18 @@ test('comandos de movimento da tripulante têm duração limitada e podem ser in
   assert.equal(actor.group.position.x, 0);
 });
 
-test('desligamento salva a continuidade, libera a IA e encerra o ator no fim do Runtime', () => {
+test('desligamento encerra apenas a tripulação e preserva o ator sob propriedade do Character Runtime Manager', () => {
   const actor = makeActor();
   const ai = makeAI();
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor });
+  const runtime = createAlexiaCrewRuntimeSystem({ characterRuntimeManager: makeRuntimeManager(actor) });
   const context = { shipComputerAI: ai };
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
   assert.equal(context.alexiaCrew.powerOff().ok, true);
-  assert.equal(ai.getBoundController(), null);
   assert.equal(context.alexiaCrew.getSnapshot().status, 'offline');
 
   runtime.shutdown(context);
-  assert.equal(actor.disposed, true);
+  assert.equal(actor.disposed, false);
   assert.equal('alexiaCrew' in context, false);
 });
 
@@ -124,7 +155,7 @@ test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o 
   actor.dispose = () => {};
   Object.freeze(actor);
   const context = { shipComputerAI: makeAI() };
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const runtime = createAlexiaCrewRuntimeSystem({ characterRuntimeManager: makeRuntimeManager(actor), moveSpeed: 2 });
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
   context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 });
@@ -140,7 +171,7 @@ test('a tripulante deixa de executar autonomia enquanto está sob controle do jo
   let updates = 0;
   actor.update = () => { updates += 1; };
   const runtime = createAlexiaCrewRuntimeSystem({
-    getActor: () => actor,
+    characterRuntimeManager: makeRuntimeManager(actor),
     isPlayerControlled: () => playerControlled
   });
   const context = { shipComputerAI: makeAI() };
@@ -163,7 +194,7 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   const actor = makeActor();
   let playerControlled = false;
   const runtime = createAlexiaCrewRuntimeSystem({
-    getActor: () => actor,
+    characterRuntimeManager: makeRuntimeManager(actor),
     isPlayerControlled: () => playerControlled,
     moveSpeed: 2
   });
@@ -190,4 +221,46 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   runtime.update(0.5);
   assert.equal(actor.group.position.z, -0.5);
   assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+});
+
+test('acompanhamento usa apenas operações físicas delegadas ao Character Runtime Manager', () => {
+  const actor = makeActor();
+  let target = { x: 0, y: 8.91, z: 3 };
+  const runtime = createAlexiaCrewRuntimeSystem({
+    characterRuntimeManager: makeRuntimeManager(actor),
+    getFollowTarget: () => target,
+    isFollowPositionBlocked: () => false,
+    isFollowPositionValid: () => true,
+    moveSpeed: 2
+  });
+  const context = { shipComputerAI: makeAI() };
+  runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
+  assert.equal(context.alexiaCrew.setFollowing(true).following, true);
+  runtime.update(0.5);
+  assert.equal(actor.group.position.z, 1);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0, y: 1 });
+
+  target = null;
+  runtime.update(0.25);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0, y: 0 });
+  assert.equal(context.alexiaCrew.setFollowing(false).following, false);
+  runtime.shutdown(context);
+});
+
+test('desativar acompanhamento não sobrescreve o movimento manual da Alexia', () => {
+  const actor = makeActor();
+  let playerControlled = true;
+  const runtime = createAlexiaCrewRuntimeSystem({
+    characterRuntimeManager: makeRuntimeManager(actor),
+    isPlayerControlled: () => playerControlled
+  });
+  const context = { shipComputerAI: makeAI() };
+  runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
+  actor.core.setMovement(1, 0);
+
+  assert.equal(context.alexiaCrew.setFollowing(false).following, false);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+  runtime.shutdown(context);
 });

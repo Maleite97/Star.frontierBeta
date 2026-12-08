@@ -53,12 +53,87 @@ export function createCharacterRuntimeManager({
     return session;
   }
 
+  const preparedActors = new Map();
+
   function resolveAndPrepare(profile) {
+    const existing = preparedActors.get(profile.id);
+    if (existing) return existing;
     const actor = resolveActor(profile);
     if (!actor) return null;
-    const prepared = prepareActor(actor, profile);
-    if (prepared === false) return null;
+    try {
+      const prepared = prepareActor(actor, profile);
+      if (prepared === false) {
+        actor.dispose?.();
+        return null;
+      }
+      preparedActors.set(profile.id, actor);
+    } catch (error) {
+      try { actor.dispose?.(); } catch (disposeError) { reportError(disposeError); }
+      throw error;
+    }
+    const eventType = 'starfrontier:character-actor-prepared';
+    const EventCtor = documentRef?.defaultView?.CustomEvent || globalThis.CustomEvent;
+    if (typeof EventCtor === 'function' && typeof documentRef?.dispatchEvent === 'function') {
+      documentRef.dispatchEvent(new EventCtor(eventType, { detail: { profileId: profile.id } }));
+    } else {
+      documentRef?.dispatch?.(eventType, { profileId: profile.id });
+    }
     return actor;
+  }
+
+  function prepareInitialActors() {
+    const profiles = typeof manager.list === 'function' ? manager.list() : [];
+    const byId = new Map((Array.isArray(profiles) ? profiles : [])
+      .filter(profile => profile && typeof profile.id === 'string')
+      .map(profile => [profile.id, profile]));
+    const activeProfile = manager.getActive?.();
+    if (activeProfile?.id && !byId.has(activeProfile.id)) byId.set(activeProfile.id, activeProfile);
+
+    const initialProfiles = ['player-primary', 'alexia-crew']
+      .map(profileId => byId.get(profileId))
+      .filter(Boolean);
+    const preparedIds = [];
+
+    for (const profile of initialProfiles) {
+      const actor = profile.id === activeProfile?.id
+        ? resolveAndPrepare(profile)
+        : prepareProfile(profile);
+      if (!actor) {
+        throw new Error('Não foi possível preparar o corpo físico de ' + profile.id + ' no nascimento coordenado.');
+      }
+      preparedIds.push(profile.id);
+    }
+
+    if (preparedIds.includes('player-primary') && preparedIds.includes('alexia-crew')) {
+      const eventType = 'starfrontier:characters-born';
+      const detail = { profileIds: preparedIds };
+      const EventCtor = documentRef?.defaultView?.CustomEvent || globalThis.CustomEvent;
+      if (typeof EventCtor === 'function' && typeof documentRef?.dispatchEvent === 'function') {
+        documentRef.dispatchEvent(new EventCtor(eventType, { detail }));
+      } else {
+        documentRef?.dispatch?.(eventType, detail);
+      }
+    }
+    return preparedIds;
+  }
+
+  function prepareProfile(profileOrId) {
+    const profile = typeof profileOrId === 'string'
+      ? manager.get?.(profileOrId)
+      : profileOrId;
+    if (!profile || typeof profile.id !== 'string' || disposed) return null;
+    const existing = preparedActors.get(profile.id);
+    if (existing) return existing;
+    try {
+      const actor = resolveAndPrepare(profile);
+      if (!actor) return null;
+      const currentProfile = manager.get?.(profile.id) || profile;
+      restoreSession(actor, currentProfile.data?.session ?? null, currentProfile);
+      return actor;
+    } catch (error) {
+      reportError(error);
+      return null;
+    }
   }
 
   function activate(profile) {
@@ -129,14 +204,61 @@ export function createCharacterRuntimeManager({
       if (initialized) return false;
       initialized = true;
       documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
-      const profile = manager.getActive();
-      if (profile && !activate(profile)) {
+      try {
+        prepareInitialActors();
+        const profile = manager.getActive();
+        if (profile && !activate(profile)) {
+          throw lastError || new Error('O personagem selecionado não ficou pronto para iniciar a gameplay.');
+        }
+        return true;
+      } catch (error) {
         shutdown();
-        throw lastError || new Error('O personagem selecionado não ficou pronto para iniciar a gameplay.');
+        throw error;
       }
-      return true;
     },
     activate,
+    prepareProfile,
+    getPreparedActor(profileId) {
+      return preparedActors.get(String(profileId)) || null;
+    },
+    setPreparedActorTransform(profileId, transform = {}) {
+      const actor = preparedActors.get(String(profileId));
+      const position = actor?.group?.position;
+      if (!position) return { accepted: false, reason: 'actor-not-prepared' };
+      const next = transform.position;
+      if (next && ['x', 'y', 'z'].every(axis => Number.isFinite(next[axis]))) {
+        if (typeof position.set === 'function') position.set(next.x, next.y, next.z);
+        else {
+          position.x = next.x; position.y = next.y; position.z = next.z;
+        }
+      }
+      if (Number.isFinite(transform.rotationY) && actor.group.rotation) {
+        actor.group.rotation.y = transform.rotationY;
+      }
+      if (transform.movement && actor.core?.setMovement) {
+        actor.core.setMovement(
+          Number(transform.movement.x) || 0,
+          Number(transform.movement.y) || 0
+        );
+      }
+      return { accepted: true, actor };
+    },
+    updatePreparedActor(profileId, deltaSeconds, environment = {}) {
+      const actor = preparedActors.get(String(profileId));
+      if (!actor || typeof actor.update !== 'function') {
+        return { accepted: false, reason: 'actor-not-prepared' };
+      }
+      actor.update(Math.max(0, Number(deltaSeconds) || 0), environment);
+      return { accepted: true };
+    },
+    setPreparedActorMovement(profileId, x = 0, y = 0) {
+      const actor = preparedActors.get(String(profileId));
+      if (!actor?.core || typeof actor.core.setMovement !== 'function') {
+        return { accepted: false, reason: 'actor-not-prepared' };
+      }
+      actor.core.setMovement(Number(x) || 0, Number(y) || 0);
+      return { accepted: true };
+    },
     getActiveProfile() {
       return activeProfile ? { ...activeProfile } : null;
     },
@@ -158,6 +280,10 @@ export function createCharacterRuntimeManager({
     dispose() {
       if (disposed) return false;
       shutdown();
+      for (const actor of preparedActors.values()) {
+        try { actor?.dispose?.(); } catch (error) { reportError(error); }
+      }
+      preparedActors.clear();
       try { onDispose(); } catch (error) { reportError(error); }
       disposed = true;
       return true;
