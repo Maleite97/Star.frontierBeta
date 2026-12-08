@@ -51,7 +51,6 @@ on:
       - feature/character-presentation-profiles
       - feature/entity-registry-session-isolation-nameplates
       - feature/boot-performance-core
-      - 'fix/**'
     paths:
       - "src/**"
       - "public/**"
