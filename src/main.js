@@ -1005,9 +1005,16 @@ function renderDiagnosticSnapshot(stage,error=null) {
 function installRenderDiagnostic() {
   if(!renderer||!scene||!camera)return;
   scene.background=new THREE.Color(0xff00ff);
+  if(renderDiagnostic.cube?.parent && renderDiagnostic.cube.parent!==scene){
+    renderDiagnostic.cube.geometry?.dispose?.();
+    renderDiagnostic.cube.material?.dispose?.();
+    renderDiagnostic.cube=null;
+  }
   if(!renderDiagnostic.cube){
-    renderDiagnostic.cube=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.6,1.6),new THREE.MeshBasicMaterial({color:0x00ff00}));
+    renderDiagnostic.cube=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.6,1.6),new THREE.MeshBasicMaterial({color:0x00ff00,depthTest:false,depthWrite:false}));
     renderDiagnostic.cube.name='TEMP_RENDER_DIAGNOSTIC_GREEN_CUBE';
+    renderDiagnostic.cube.renderOrder=9999;
+    renderDiagnostic.cube.frustumCulled=false;
   }
   if(renderDiagnostic.cube.parent!==scene)scene.add(renderDiagnostic.cube);
   if(!renderDiagnostic.panel){
