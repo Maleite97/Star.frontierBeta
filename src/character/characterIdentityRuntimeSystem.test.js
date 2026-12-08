@@ -35,6 +35,7 @@ function makeDocument() {
     },
     addEventListener(name, fn) { listeners.set(name, fn); },
     removeEventListener(name) { listeners.delete(name); },
+    dispatchEvent(event) { listeners.get(event.type)?.(event); },
     listeners
   };
 }
@@ -72,7 +73,7 @@ test('registra entidades com IDs estáveis e núcleos/memórias isolados', () =>
   const system = createCharacterIdentityRuntimeSystem({
     entityManager: entities,
     characterManager: makeCharacterManager(profiles, 'player-primary'),
-    resolveActor: profile => actors[profile.id],
+    getPreparedActor: profileId => actors[profileId],
     three: makeThree(),
     documentRef: makeDocument()
   });
@@ -103,7 +104,7 @@ test('atualiza a sessão e a relação de localização sem trocar o ID da entid
   const system = createCharacterIdentityRuntimeSystem({
     entityManager: entities,
     characterManager: makeCharacterManager([profile], profile.id),
-    resolveActor: () => actor,
+    getPreparedActor: () => actor,
     three: makeThree(),
     documentRef: makeDocument()
   });
@@ -126,7 +127,7 @@ test('troca o nome da plaqueta quando o perfil é atualizado e remove recursos a
       list: () => [current],
       getActiveId: () => current.id
     },
-    resolveActor: () => actor,
+    getPreparedActor: () => actor,
     three: makeThree(),
     documentRef
   });
@@ -156,7 +157,7 @@ test('a entidade ativa acompanha o evento mesmo antes do gerenciador confirmar o
       list: () => profiles,
       getActiveId: () => activeId
     },
-    resolveActor: () => makeActor(),
+    getPreparedActor: () => null,
     three: makeThree(),
     documentRef
   });
@@ -186,7 +187,7 @@ test('lista as onze ramificações positrônicas e acompanha criação e remoç�
       list: () => profiles.map(profile => structuredClone(profile)),
       getActiveId: () => 'alexia-crew'
     },
-    resolveActor: profile => actors[profile.id] || (actors[profile.id] = makeActor()),
+    getPreparedActor: profileId => actors[profileId] || (actors[profile.id] = makeActor()),
     three: makeThree(),
     documentRef
   });
@@ -196,6 +197,10 @@ test('lista as onze ramificações positrônicas e acompanha criação e remoç�
   profiles.push({ id: 'character-new', name: 'Novo', kind: 'player', data: {} });
   documentRef.listeners.get('starfrontier:character-roster-updated')?.({});
   assert.equal(entities.has('character:character-new'), true);
+  assert.equal(entities.get('character:character-new').metadata.runtimeBinding, false);
+  assert.equal(actors['character-new'], undefined);
+  actors['character-new'] = makeActor();
+  documentRef.dispatchEvent({ type: 'starfrontier:character-actor-prepared' });
   assert.equal(actors['character-new'].group.children.length, 1);
   profiles.splice(1, 1);
   documentRef.listeners.get('starfrontier:character-roster-updated')?.({});
