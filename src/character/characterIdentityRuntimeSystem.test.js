@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EntityManager } from '../core/entities/EntityManager.js';
+import { registerGameWorldEntities } from '../core/entities/GameEntityBindings.js';
 import { createCharacterIdentityRuntimeSystem } from './characterIdentityRuntimeSystem.js';
 
 function makeThree() {
@@ -212,17 +213,14 @@ test('lista as onze ramificações positrônicas e acompanha criação e remoç�
 
 test('vincula o corpo preparado ao registro compartilhado mesmo quando ele nasce depois do mundo', () => {
   const entities = new EntityManager();
-  entities.create({ id: 'planet:earth', type: 'planet', name: 'Terra' });
-  entities.create({ id: 'ship:exploration', type: 'ship', name: 'Aurora-7' });
+  const entityBindings = registerGameWorldEntities(entities, {
+    earthSystem: { group: {} },
+    ship: {}
+  });
   const profile = { id: 'alexia-crew', name: 'Alexia', kind: 'companion', data: {
     identity: 'alexia-ai', runtimeRole: 'shipboard-ai'
   } };
   const actor = makeActor();
-  const bound = new Map();
-  const entityBindings = {
-    bindObject(id, object) { bound.set(id, object); return true; },
-    unbindObject(id) { return bound.delete(id); }
-  };
   const system = createCharacterIdentityRuntimeSystem({
     entityManager: entities,
     characterManager: makeCharacterManager([profile], profile.id),
@@ -231,9 +229,11 @@ test('vincula o corpo preparado ao registro compartilhado mesmo quando ele nasce
     documentRef: makeDocument()
   });
 
+  assert.equal(entityBindings.getObject('character:alexia'), null);
   system.initialize({ entityBindings });
-  assert.equal(bound.get('character:alexia'), actor.group);
+  assert.equal(entityBindings.getObject('character:alexia'), actor.group);
+  assert.equal(entityBindings.getEntityId(actor.group), 'character:alexia');
   assert.equal(entities.get('character:alexia').metadata.runtimeBinding, true);
   system.dispose();
-  assert.equal(bound.has('character:alexia'), false);
+  assert.equal(entityBindings.getObject('character:alexia'), null);
 });
