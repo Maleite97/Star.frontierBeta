@@ -208,3 +208,32 @@ test('lista as onze ramificações positrônicas e acompanha criação e remoç�
   assert.equal(actors['character-new'].group.children.length, 0);
   system.dispose();
 });
+
+
+test('vincula o corpo preparado ao registro compartilhado mesmo quando ele nasce depois do mundo', () => {
+  const entities = new EntityManager();
+  entities.create({ id: 'planet:earth', type: 'planet', name: 'Terra' });
+  entities.create({ id: 'ship:exploration', type: 'ship', name: 'Aurora-7' });
+  const profile = { id: 'alexia-crew', name: 'Alexia', kind: 'companion', data: {
+    identity: 'alexia-ai', runtimeRole: 'shipboard-ai'
+  } };
+  const actor = makeActor();
+  const bound = new Map();
+  const entityBindings = {
+    bindObject(id, object) { bound.set(id, object); return true; },
+    unbindObject(id) { return bound.delete(id); }
+  };
+  const system = createCharacterIdentityRuntimeSystem({
+    entityManager: entities,
+    characterManager: makeCharacterManager([profile], profile.id),
+    getPreparedActor: () => actor,
+    three: makeThree(),
+    documentRef: makeDocument()
+  });
+
+  system.initialize({ entityBindings });
+  assert.equal(bound.get('character:alexia'), actor.group);
+  assert.equal(entities.get('character:alexia').metadata.runtimeBinding, true);
+  system.dispose();
+  assert.equal(bound.has('character:alexia'), false);
+});
