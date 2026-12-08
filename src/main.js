@@ -1561,8 +1561,8 @@ async function startGame() {
     }
 
     // Não agendar frames enquanto a gameplay ainda está em preparação.
-    // Os sistemas auxiliares também recebem update pelo RuntimeBridge; limitar
-    // apenas o sistema de renderização não impede que eles executem cedo demais.
+    // Todos os sistemas registrados recebem update pelo RuntimeBridge; limitar
+    // apenas o sistema de renderização não impede que os auxiliares executem cedo demais.
     await loadingStep(100, 'Todos os sistemas prontos. Boa viagem, piloto.');
     startupExperience.stop();
     loadingScreen?.classList.add('hidden');
