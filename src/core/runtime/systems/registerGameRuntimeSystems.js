@@ -55,6 +55,9 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     readDeflectorInputs = () => ({}),
     onDeflectorCreated = () => {},
     getAlexiaCharacter = () => null,
+    getAlexiaFollowTarget = () => null,
+    isAlexiaFollowPositionBlocked = () => false,
+    isAlexiaFollowPositionValid = () => true,
     onAlexiaCrewReady = () => {},
     cameraRuntime = null,
     memoryManager = null,
@@ -106,6 +109,9 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     getActor: getAlexiaCharacter,
     characterRuntimeManager,
     isPlayerControlled: isAlexiaPlayerControlled,
+    getFollowTarget: getAlexiaFollowTarget,
+    isFollowPositionBlocked: isAlexiaFollowPositionBlocked,
+    isFollowPositionValid: isAlexiaFollowPositionValid,
     onControllerReady: onAlexiaCrewReady
   });
   runtime.registerSystem('alexia-crew', alexiaCrewRuntime);
