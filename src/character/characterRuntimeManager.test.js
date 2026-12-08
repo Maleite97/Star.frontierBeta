@@ -189,6 +189,8 @@ test('centraliza atualização e transformação física dos atores preparados e
     update(delta, environment) { this.lastUpdate = { delta, environment }; }
   };
   let disposed = 0;
+  let actorDisposed = 0;
+  actor.dispose = () => { actorDisposed += 1; };
   const runtime = createCharacterRuntimeManager({
     manager: createManager([profile], profile.id),
     resolveActor: () => actor,
@@ -207,5 +209,24 @@ test('centraliza atualização e transformação física dos atores preparados e
   assert.equal(runtime.updatePreparedActor(profile.id, 0.25, { floorY: 8.91 }).accepted, true);
   assert.equal(actor.lastUpdate.delta, 0.25);
   assert.equal(runtime.dispose(), true);
+  assert.equal(actorDisposed, 1);
   assert.equal(disposed, 1);
+});
+
+test('descarta o ator quando a preparação física falha', () => {
+  const profile = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  let actorDisposed = 0;
+  const actor = {
+    initialize() {},
+    dispose() { actorDisposed += 1; }
+  };
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => actor,
+    prepareActor: () => false
+  });
+
+  assert.equal(runtime.initialize(), false);
+  assert.equal(actorDisposed, 1);
+  assert.equal(runtime.getPreparedActor(profile.id), null);
 });
