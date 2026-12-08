@@ -1237,7 +1237,18 @@ async function startGame() {
             return actor.core?.snapshot?.()?.initialized !== false;
           },
           resolveActor: profile => {
-            if (profile.id === 'player-primary') return playerCharacterActor || null;
+            if (profile.id === 'player-primary') {
+              if (!playerCharacterActor) {
+                playerCharacterActor = world.createPlayerCharacterActor?.() || null;
+                if (playerCharacterActor) {
+                  playerCharacterModel = playerCharacterActor.model || playerCharacterActor;
+                  playerCharacterAnimator = playerCharacterActor.animator || null;
+                  playerCharacterWeaponController = playerCharacterActor.weapon || null;
+                  playerCharacterPhysics = playerCharacterActor.physics || null;
+                }
+              }
+              return playerCharacterActor;
+            }
             if (profile.id === 'alexia-crew') {
               if (!alexiaCharacter) alexiaCharacter = world.createAlexiaCharacter?.() || null;
               return alexiaCharacter;
@@ -1757,11 +1768,6 @@ async function init3D() {
     characterWeaponController,
     characterPhysics
   } = world);
-
-  playerCharacterModel = characterModel;
-  playerCharacterAnimator = characterAnimator;
-  playerCharacterWeaponController = characterWeaponController;
-  playerCharacterPhysics = characterPhysics;
 
   alexiaEquipment = createCharacterEquipmentSystem(createAlexiaInventoryStateAdapter(), {
     applyVisual(slot, itemId) {
