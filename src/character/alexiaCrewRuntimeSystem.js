@@ -26,7 +26,7 @@ export function createAlexiaCrewRuntimeSystem({
   isFollowPositionValid = () => true
 } = {}) {
   if (typeof isPlayerControlled !== 'function') {
-    throw new TypeError('A fábrica do corpo físico da Alexia não foi fornecida.');
+    throw new TypeError('O controlador de estado do jogador é inválido.');
   }
 
   let actor = null;
