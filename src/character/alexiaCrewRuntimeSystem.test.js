@@ -217,3 +217,45 @@ test('assumir controle manual cancela movimento autônomo sem sobrescrever o inp
   assert.equal(actor.group.position.z, -0.5);
   assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
 });
+
+test('acompanhamento usa apenas operações físicas delegadas ao Character Runtime Manager', () => {
+  const actor = makeActor();
+  let target = { x: 0, y: 8.91, z: 3 };
+  const runtime = createAlexiaCrewRuntimeSystem({
+    characterRuntimeManager: makeRuntimeManager(actor),
+    getFollowTarget: () => target,
+    isFollowPositionBlocked: () => false,
+    isFollowPositionValid: () => true,
+    moveSpeed: 2
+  });
+  const context = { shipComputerAI: makeAI() };
+  runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
+  assert.equal(context.alexiaCrew.setFollowing(true).following, true);
+  runtime.update(0.5);
+  assert.equal(actor.group.position.z, 1);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0, y: 1 });
+
+  target = null;
+  runtime.update(0.25);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 0, y: 0 });
+  assert.equal(context.alexiaCrew.setFollowing(false).following, false);
+  runtime.shutdown(context);
+});
+
+test('desativar acompanhamento não sobrescreve o movimento manual da Alexia', () => {
+  const actor = makeActor();
+  let playerControlled = true;
+  const runtime = createAlexiaCrewRuntimeSystem({
+    characterRuntimeManager: makeRuntimeManager(actor),
+    isPlayerControlled: () => playerControlled
+  });
+  const context = { shipComputerAI: makeAI() };
+  runtime.initialize(context);
+  assert.equal(context.alexiaCrew.powerOn().ok, true);
+  actor.core.setMovement(1, 0);
+
+  assert.equal(context.alexiaCrew.setFollowing(false).following, false);
+  assert.deepEqual(actor.core.snapshot().movement, { x: 1, y: 0 });
+  runtime.shutdown(context);
+});
