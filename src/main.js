@@ -973,6 +973,10 @@ const shipEarthContactPoints = [
 
 let active = false;
 let runtimeBridge = null;
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  void runtimeBridge?.dispose();
+});
 let cameraRuntimeInput = null;
 let cameraRuntimeService = null;
 let npcReady = false;
