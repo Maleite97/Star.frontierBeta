@@ -31,12 +31,21 @@ export function createGameplayRuntimeSystem(dependencies = {}) {
     update(deltaSeconds, context = {}) {
       if (!isActive(context) || !isRendererReady(context)) return false;
 
-      dependencies.updateEnvironment(deltaSeconds, context);
-      dependencies.updateCharacterMode(deltaSeconds, context);
-      dependencies.updateLanding(deltaSeconds, context);
-      dependencies.updateWorld(deltaSeconds, context);
-      dependencies.render(deltaSeconds, context);
-      dependencies.updateHud(deltaSeconds, context);
+      const runDiagnosticPhase = (phase, callback) => {
+        try {
+          return callback(deltaSeconds, context);
+        } catch (error) {
+          if (error && typeof error === 'object') error.runtimePhase = phase;
+          console.error('[SF gameplay phase failed]', phase, error?.stack || error);
+          throw error;
+        }
+      };
+      runDiagnosticPhase('updateEnvironment', dependencies.updateEnvironment);
+      runDiagnosticPhase('updateCharacterMode', dependencies.updateCharacterMode);
+      runDiagnosticPhase('updateLanding', dependencies.updateLanding);
+      runDiagnosticPhase('updateWorld', dependencies.updateWorld);
+      runDiagnosticPhase('render', dependencies.render);
+      runDiagnosticPhase('updateHud', dependencies.updateHud);
       return true;
     }
   };
