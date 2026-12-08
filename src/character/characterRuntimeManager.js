@@ -81,6 +81,40 @@ export function createCharacterRuntimeManager({
     return actor;
   }
 
+  function prepareInitialActors() {
+    const profiles = typeof manager.list === 'function' ? manager.list() : [];
+    const byId = new Map((Array.isArray(profiles) ? profiles : [])
+      .filter(profile => profile && typeof profile.id === 'string')
+      .map(profile => [profile.id, profile]));
+    const activeProfile = manager.getActive?.();
+    if (activeProfile?.id && !byId.has(activeProfile.id)) byId.set(activeProfile.id, activeProfile);
+
+    const initialProfiles = ['player-primary', 'alexia-crew']
+      .map(profileId => byId.get(profileId))
+      .filter(Boolean);
+    const preparedIds = [];
+
+    for (const profile of initialProfiles) {
+      const actor = resolveAndPrepare(profile);
+      if (!actor) {
+        throw new Error('Não foi possível preparar o corpo físico de ' + profile.id + ' no nascimento coordenado.');
+      }
+      preparedIds.push(profile.id);
+    }
+
+    if (preparedIds.includes('player-primary') && preparedIds.includes('alexia-crew')) {
+      const eventType = 'starfrontier:characters-born';
+      const detail = { profileIds: preparedIds };
+      const EventCtor = documentRef?.defaultView?.CustomEvent || globalThis.CustomEvent;
+      if (typeof EventCtor === 'function' && typeof documentRef?.dispatchEvent === 'function') {
+        documentRef.dispatchEvent(new EventCtor(eventType, { detail }));
+      } else {
+        documentRef?.dispatch?.(eventType, detail);
+      }
+    }
+    return preparedIds;
+  }
+
   function prepareProfile(profileOrId) {
     const profile = typeof profileOrId === 'string'
       ? manager.get?.(profileOrId)
@@ -168,12 +202,17 @@ export function createCharacterRuntimeManager({
       if (initialized) return false;
       initialized = true;
       documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
-      const profile = manager.getActive();
-      if (profile && !activate(profile)) {
+      try {
+        prepareInitialActors();
+        const profile = manager.getActive();
+        if (profile && !activate(profile)) {
+          throw lastError || new Error('O personagem selecionado não ficou pronto para iniciar a gameplay.');
+        }
+        return true;
+      } catch (error) {
         shutdown();
-        throw lastError || new Error('O personagem selecionado não ficou pronto para iniciar a gameplay.');
+        throw error;
       }
-      return true;
     },
     activate,
     prepareProfile,
