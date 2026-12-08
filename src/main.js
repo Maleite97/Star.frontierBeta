@@ -1382,7 +1382,10 @@ async function startGame() {
         },
         isAlexiaPlayerControlled: () => activeCharacterProfileId === 'alexia-crew',
 
-        onAlexiaCrewReady: controller => { alexiaCrewController = controller; },
+        onAlexiaCrewReady: controller => {
+          alexiaCrewController = controller;
+          alexiaEquipment?.refreshVisuals?.();
+        },
         shipManagementTerminal,
         onDeflectorCreated: deflectorRuntime => { window.__starFrontierDeflectorRuntime = deflectorRuntime; },
         readDeflectorInputs: () => {
