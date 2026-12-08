@@ -65,8 +65,8 @@ export function createCharacterRuntimeManager({
     preparedActors.set(profile.id, actor);
     const eventType = 'starfrontier:character-actor-prepared';
     const EventCtor = documentRef?.defaultView?.CustomEvent || globalThis.CustomEvent;
-    if (typeof EventCtor === 'function') {
-      documentRef?.dispatchEvent?.(new EventCtor(eventType, { detail: { profileId: profile.id } }));
+    if (typeof EventCtor === 'function' && typeof documentRef?.dispatchEvent === 'function') {
+      documentRef.dispatchEvent(new EventCtor(eventType, { detail: { profileId: profile.id } }));
     } else {
       documentRef?.dispatch?.(eventType, { profileId: profile.id });
     }
@@ -178,8 +178,8 @@ export function createCharacterRuntimeManager({
       if (!position) return { accepted: false, reason: 'actor-not-prepared' };
       const next = transform.position;
       if (next && ['x', 'y', 'z'].every(axis => Number.isFinite(next[axis]))) {
-        position.set?.(next.x, next.y, next.z);
-        if (typeof position.set !== 'function') {
+        if (typeof position.set === 'function') position.set(next.x, next.y, next.z);
+        else {
           position.x = next.x; position.y = next.y; position.z = next.z;
         }
       }
