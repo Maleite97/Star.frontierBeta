@@ -82,13 +82,13 @@ function drawNameplate(context, profile, identity) {
 export function createCharacterIdentityRuntimeSystem({
   entityManager,
   characterManager,
-  resolveActor,
+  getPreparedActor,
   three = THREE,
   documentRef = globalThis.document
 } = {}) {
   if (!entityManager || typeof entityManager.get !== 'function' ||
       typeof entityManager.create !== 'function' || typeof entityManager.update !== 'function' ||
-      typeof characterManager?.list !== 'function' || typeof resolveActor !== 'function') {
+      typeof characterManager?.list !== 'function' || typeof getPreparedActor !== 'function') {
     throw new TypeError('O registro de identidade precisa dos gerenciadores de entidades e personagens.');
   }
 
@@ -143,7 +143,7 @@ export function createCharacterIdentityRuntimeSystem({
   function syncProfile(profile, activeId = characterManager.getActiveId?.()) {
     if (!profile || typeof profile.id !== 'string' || !profile.id) return null;
     const identity = identityFor(profile);
-    const actor = resolveActor(profile);
+    const actor = getPreparedActor(profile.id);
     const active = activeId === profile.id;
     const existing = entityManager.get(identity.entityId);
     const previousMetadata = existing?.metadata && typeof existing.metadata === 'object'
@@ -236,6 +236,10 @@ export function createCharacterIdentityRuntimeSystem({
     syncAll(characterManager.getActiveId?.());
   }
 
+  function handleActorPrepared() {
+    syncAll(characterManager.getActiveId?.());
+  }
+
   return {
     priority: 28,
     initialize() {
@@ -244,6 +248,7 @@ export function createCharacterIdentityRuntimeSystem({
       syncAll();
       documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
       documentRef?.addEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
+      documentRef?.addEventListener?.('starfrontier:character-actor-prepared', handleActorPrepared);
       return true;
     },
     syncAll,
@@ -263,6 +268,7 @@ export function createCharacterIdentityRuntimeSystem({
       if (!initialized) return false;
       documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
       documentRef?.removeEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
+      documentRef?.removeEventListener?.('starfrontier:character-actor-prepared', handleActorPrepared);
       for (const entry of nameplates.values()) {
         entry.group.remove(entry.sprite);
         entry.texture.dispose?.();
