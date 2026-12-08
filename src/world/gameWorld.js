@@ -337,18 +337,14 @@ export async function createGameWorld({
   characterEquipment.initialize();
   // Max usa a mesma fachada de ator e ciclo de vida da Alexia, mas recebe
   // o núcleo lógico do jogador já criado pelo app para preservar integrações existentes.
-  const playerCharacterActor = createCharacterSystem({
+  const createPlayerCharacterActor = () => createCharacterSystem({
     model: { clothingColor: 0x526879 },
     core: characterCore,
     physics: { gravityKernel },
     initialHeight: 8.91,
     audio: false
   });
-  const characterModel = playerCharacterActor.model;
-  const characterAnimator = playerCharacterActor.animator;
-  const characterWeaponController = playerCharacterActor.weapon;
-  const characterPhysics = playerCharacterActor.physics;
-  // O Character Runtime Manager inicializa, posiciona e integra o ator no mundo.
+  // Max e Alexia são construídos sob demanda pelo Character Runtime Manager.
 
   // O segundo ator é o corpo físico da Alexia. Seu core é independente do jogador;
   // a IA permanece única e será injetada pelo Runtime via Ship Computer.
@@ -418,13 +414,9 @@ export async function createGameWorld({
     externalElevator,
     nearbyElevator,
     activeDeckIndex,
-    characterModel,
-    playerCharacterActor,
     characterProfile,
-    createAlexiaCharacter,
-    characterAnimator,
-    characterWeaponController,
-    characterPhysics
+    createPlayerCharacterActor,
+    createAlexiaCharacter
   };
   } catch (error) {
     try { shipFleetManager?.dispose?.(); } catch (disposeError) {
