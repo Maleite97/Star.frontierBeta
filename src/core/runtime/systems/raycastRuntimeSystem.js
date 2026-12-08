@@ -37,8 +37,18 @@ export function createRaycastRuntimeSystem({
       };
       onReady(core, context.raycastBranches, context);
     },
-    update() {
-      // Consultas são disparadas pela mira/entrada do jogador, não a cada frame.
+    update(deltaSeconds, context = currentContext || {}) {
+      // A mira central da câmera é consultada continuamente. O resultado fica
+      // disponível para os sistemas de interação, sem executar ações por conta própria.
+      const camera = typeof context.getCamera === 'function'
+        ? context.getCamera()
+        : context.camera;
+      if (!camera) {
+        core.castFromCamera({ camera: null });
+        return;
+      }
+      const ndc = context.raycastNdc || { x: 0, y: 0 };
+      core.castFromCamera({ camera, ndc, context, deltaSeconds });
     },
     shutdown() {
       core.castFromCamera({ camera: null });
