@@ -1559,13 +1559,21 @@ async function startGame() {
     if (!runtimeBridge.start()) {
       throw new Error('O Runtime não conseguiu iniciar o ciclo de execução.');
     }
-    if (!runtimeBridge.startFrameLoop()) {
-      throw new Error('O Runtime não conseguiu iniciar o relógio de frames.');
-    }
+
+    // Não agendar frames enquanto a gameplay ainda está em preparação.
+    // Todos os sistemas registrados recebem update pelo RuntimeBridge; limitar
+    // apenas o sistema de renderização não impede que os auxiliares executem cedo demais.
     await loadingStep(100, 'Todos os sistemas prontos. Boa viagem, piloto.');
     startupExperience.stop();
     loadingScreen?.classList.add('hidden');
     active = true;
+
+    // O primeiro update só pode acontecer depois que mundo, câmera, HUD e
+    // estado ativo da gameplay estiverem prontos.
+    if (!runtimeBridge.startFrameLoop()) {
+      active = false;
+      throw new Error('O Runtime não conseguiu iniciar o relógio de frames.');
+    }
 
     updateWallet();
     toast('Setor Orion: aproxime-se dos asteroides para minerar.');

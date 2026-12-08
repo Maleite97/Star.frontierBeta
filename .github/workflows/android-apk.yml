@@ -51,7 +51,9 @@ on:
       - feature/character-presentation-profiles
       - feature/entity-registry-session-isolation-nameplates
       - feature/boot-performance-core
+      - fix/first-gameplay-render-startup
     paths:
+      - ".github/workflows/**"
       - "src/**"
       - "public/**"
       - "scripts/**"
@@ -107,7 +109,9 @@ on:
       - feature/character-inventory-profiles
       - feature/alexia-embodied-awareness
       - feature/entity-registry-session-isolation-nameplates
+      - fix/ship-computer-character-separation
     paths:
+      - ".github/workflows/**"
       - "src/**"
       - "public/**"
       - "scripts/**"

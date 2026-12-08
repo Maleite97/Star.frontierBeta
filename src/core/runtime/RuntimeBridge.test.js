@@ -256,3 +256,43 @@ test('RuntimeBridge invokes browser animation APIs with the global receiver', as
   assert.equal(callbacks.size, 0);
   await bridge.shutdown();
 });
+
+
+test('the first gameplay frame is scheduled only after the caller activates gameplay', async () => {
+  const bridge = createRuntimeBridge(createFakeKernel());
+  const callbacks = new Map();
+  let nextId = 1;
+  let active = false;
+  let updates = 0;
+  const requestFrame = callback => {
+    const id = nextId++;
+    callbacks.set(id, callback);
+    return id;
+  };
+  const cancelFrame = id => callbacks.delete(id);
+  const fireFrame = timestamp => {
+    const entry = [...callbacks.entries()][0];
+    assert.ok(entry, 'an animation frame should be scheduled');
+    callbacks.delete(entry[0]);
+    entry[1](timestamp);
+  };
+
+  bridge.registerSystem('gameplay-readiness', {
+    update() {
+      assert.equal(active, true, 'Runtime systems must not update before gameplay activation');
+      updates += 1;
+    }
+  });
+
+  await bridge.initialize();
+  assert.equal(bridge.start(), true);
+  assert.equal(callbacks.size, 0);
+
+  active = true;
+  assert.equal(bridge.startFrameLoop({ requestFrame, cancelFrame, now: () => 0 }), true);
+  fireFrame(16);
+
+  assert.equal(updates, 1);
+  await bridge.shutdown();
+  assert.equal(callbacks.size, 0);
+});
