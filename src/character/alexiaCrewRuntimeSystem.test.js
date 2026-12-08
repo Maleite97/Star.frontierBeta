@@ -36,10 +36,15 @@ function makeActor() {
 }
 
 function makeRuntimeManager(actor, onPrepare = () => {}) {
+  actor.initialize?.();
+  let reportedPrepared = false;
   return {
-    prepareProfile(id) {
-      onPrepare(id);
-      actor.initialize?.();
+    getPreparedActor(id) {
+      if (id !== 'alexia-crew') return null;
+      if (!reportedPrepared) {
+        onPrepare(id);
+        reportedPrepared = true;
+      }
       return actor;
     },
     setPreparedActorTransform(id, transform = {}) {
