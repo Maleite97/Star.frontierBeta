@@ -352,15 +352,18 @@ export async function createGameWorld({
 
   // O segundo ator é o corpo físico da Alexia. Seu core é independente do jogador;
   // a IA permanece única e será injetada pelo Runtime via Ship Computer.
-  const alexiaCharacter = createCharacterSystem({
-    model: { gender: 'female', android: true, clothingColor: 0x2f7188, hairColor: 0x202b35 },
-    physics: { gravityKernel },
-    initialHeight: 8.91,
-    audio: false
-  });
-  alexiaCharacter.group.userData.positronicKernel = positronicKernel;
-  alexiaCharacter.group.name = 'alexia-character-root';
-  // O corpo de Alexia será preparado e posicionado pelo mesmo gerenciador.
+  const createAlexiaCharacter = () => {
+    const actor = createCharacterSystem({
+      model: { gender: 'female', android: true, clothingColor: 0x2f7188, hairColor: 0x202b35 },
+      physics: { gravityKernel },
+      initialHeight: 8.91,
+      audio: false
+    });
+    actor.group.userData.positronicKernel = positronicKernel;
+    actor.group.name = 'alexia-character-root';
+    return actor;
+  };
+  // A fábrica é invocada exclusivamente pelo Character Runtime Manager ao preparar o perfil.
 
   const orbitSystem = createOrbitSystem({
     center: EARTH_WORLD_CENTER,
@@ -418,7 +421,7 @@ export async function createGameWorld({
     characterModel,
     playerCharacterActor,
     characterProfile,
-    alexiaCharacter,
+    createAlexiaCharacter,
     characterAnimator,
     characterWeaponController,
     characterPhysics
