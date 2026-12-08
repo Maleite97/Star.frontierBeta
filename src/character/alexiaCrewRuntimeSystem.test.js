@@ -150,7 +150,7 @@ test('Runtime acessa o kernel positrônico pelo userData do grupo sem alterar o 
   actor.dispose = () => {};
   Object.freeze(actor);
   const context = { shipComputerAI: makeAI() };
-  const runtime = createAlexiaCrewRuntimeSystem({ getActor: () => actor, moveSpeed: 2 });
+  const runtime = createAlexiaCrewRuntimeSystem({ characterRuntimeManager: makeRuntimeManager(actor), moveSpeed: 2 });
   runtime.initialize(context);
   assert.equal(context.alexiaCrew.powerOn().ok, true);
   context.alexiaCrew.move({ direction: 'forward', durationSeconds: 1 });
