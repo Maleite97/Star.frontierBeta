@@ -187,7 +187,7 @@ test('lista as onze ramificações positrônicas e acompanha criação e remoç�
       list: () => profiles.map(profile => structuredClone(profile)),
       getActiveId: () => 'alexia-crew'
     },
-    getPreparedActor: profileId => actors[profileId] || (actors[profile.id] = makeActor()),
+    getPreparedActor: profileId => actors[profileId] || null,
     three: makeThree(),
     documentRef
   });
