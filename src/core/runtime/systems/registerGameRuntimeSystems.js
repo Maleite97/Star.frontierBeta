@@ -54,7 +54,6 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     deflector: suppliedDeflector,
     readDeflectorInputs = () => ({}),
     onDeflectorCreated = () => {},
-    getAlexiaCharacter = () => null,
     getAlexiaFollowTarget = () => null,
     isAlexiaFollowPositionBlocked = () => false,
     isAlexiaFollowPositionValid = () => true,
@@ -106,7 +105,6 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     }));
   }
   alexiaCrewRuntime = createAlexiaCrewRuntimeSystem({
-    getActor: getAlexiaCharacter,
     characterRuntimeManager,
     isPlayerControlled: isAlexiaPlayerControlled,
     getFollowTarget: getAlexiaFollowTarget,
