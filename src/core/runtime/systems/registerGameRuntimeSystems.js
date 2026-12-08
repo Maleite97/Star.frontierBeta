@@ -108,15 +108,17 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
       alexiaProvider: alexiaAIProvider
     }));
   }
-  alexiaCrewRuntime = createAlexiaCrewRuntimeSystem({
-    characterRuntimeManager,
-    isPlayerControlled: isAlexiaPlayerControlled,
-    getFollowTarget: getAlexiaFollowTarget,
-    isFollowPositionBlocked: isAlexiaFollowPositionBlocked,
-    isFollowPositionValid: isAlexiaFollowPositionValid,
-    onControllerReady: onAlexiaCrewReady
-  });
-  runtime.registerSystem('alexia-crew', alexiaCrewRuntime);
+  if (characterRuntimeManager) {
+    alexiaCrewRuntime = createAlexiaCrewRuntimeSystem({
+      characterRuntimeManager,
+      isPlayerControlled: isAlexiaPlayerControlled,
+      getFollowTarget: getAlexiaFollowTarget,
+      isFollowPositionBlocked: isAlexiaFollowPositionBlocked,
+      isFollowPositionValid: isAlexiaFollowPositionValid,
+      onControllerReady: onAlexiaCrewReady
+    });
+    runtime.registerSystem('alexia-crew', alexiaCrewRuntime);
+  }
   if (shipManagementTerminal) {
     runtime.registerSystem('ship-management-terminal', createShipManagementTerminalRuntimeSystem(shipManagementTerminal));
   }
