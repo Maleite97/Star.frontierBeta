@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { createRaycastRuntimeSystem } from './raycastRuntimeSystem.js';
 
 test('Raycast Runtime publica o Core e suas ramificações no contexto', () => {
@@ -40,4 +41,29 @@ test('Raycast Runtime publica o Core e suas ramificações no contexto', () => {
   system.shutdown();
   system.dispose();
   assert.deepEqual(system.service.listBranches(), []);
+});
+
+test('Raycast Runtime atualiza o alvo observado pela mira central da câmera', () => {
+  const maxGroup = new THREE.Group();
+  maxGroup.add(new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial()
+  ));
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  camera.position.z = 5;
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  maxGroup.updateMatrixWorld(true);
+
+  const system = createRaycastRuntimeSystem({
+    getCharacterRuntimeManager: () => ({
+      getPreparedActor: profileId => profileId === 'player-primary' ? { group: maxGroup } : null
+    })
+  });
+  system.initialize({ getCamera: () => camera });
+  system.update(1 / 60, { getCamera: () => camera });
+
+  assert.equal(system.service.getLastHit()?.id, 'character:player');
+  assert.equal(system.service.getLastHit()?.branch, 'characters');
+  system.dispose();
 });
