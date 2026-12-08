@@ -21,7 +21,10 @@ export function createAlexiaCrewRuntimeSystem({
   floorY = 8.91,
   moveSpeed = 2.2,
   defaultMoveDuration = 2,
-  onControllerReady = () => {}
+  onControllerReady = () => {},
+  getFollowTarget = () => null,
+  isFollowPositionBlocked = () => false,
+  isFollowPositionValid = () => true
 } = {}) {
   if (typeof getActor !== 'function' || typeof isPlayerControlled !== 'function') {
     throw new TypeError('A fábrica do corpo físico da Alexia não foi fornecida.');
@@ -31,13 +34,42 @@ export function createAlexiaCrewRuntimeSystem({
   let ai = null;
   let moveTimeRemaining = 0;
   let activation = null;
+  let following = false;
+
+  function setMovement(x = 0, y = 0) {
+    if (characterRuntimeManager?.setPreparedActorMovement) {
+      return characterRuntimeManager.setPreparedActorMovement('alexia-crew', x, y);
+    }
+    actor?.core?.setMovement?.(x, y);
+    return { accepted: Boolean(actor) };
+  }
+
+  function setTransform(position, rotationY, movement) {
+    if (characterRuntimeManager?.setPreparedActorTransform) {
+      return characterRuntimeManager.setPreparedActorTransform('alexia-crew', {
+        position, rotationY, movement
+      });
+    }
+    if (!actor?.group?.position) return { accepted: false, reason: 'actor-unavailable' };
+    actor.group.position.set?.(position.x, position.y, position.z);
+    if (typeof actor.group.position.set !== 'function') Object.assign(actor.group.position, position);
+    if (Number.isFinite(rotationY)) actor.group.rotation.y = rotationY;
+    if (movement) actor.core?.setMovement?.(movement.x, movement.y);
+    return { accepted: true };
+  }
 
   function stop() {
     if (!actor) return { accepted: false, reason: 'actor-unavailable', moving: false };
     moveTimeRemaining = 0;
     if (isPlayerControlled()) return { accepted: false, reason: 'player-control-active', moving: false };
-    actor.core?.setMovement?.(0, 0);
+    setMovement(0, 0);
     return { accepted: true, moving: false };
+  }
+
+  function setFollowing(enabled) {
+    following = Boolean(enabled);
+    if (!following) setMovement(0, 0);
+    return { accepted: true, following };
   }
 
   function move({ direction, durationSeconds = defaultMoveDuration } = {}) {
@@ -50,9 +82,12 @@ export function createAlexiaCrewRuntimeSystem({
       return { accepted: false, reason: 'invalid-duration' };
     }
 
-    actor.core.setMovement(vector.x, vector.y);
     const yaw = Math.atan2(-vector.x, -vector.y);
-    actor.group.rotation.y = yaw;
+    setTransform({
+      x: actor.group.position.x,
+      y: actor.group.position.y,
+      z: actor.group.position.z
+    }, yaw, vector);
     moveTimeRemaining = clamp(duration, 0.1, 8);
     return { accepted: true, direction, durationSeconds: moveTimeRemaining };
   }
@@ -68,7 +103,8 @@ export function createAlexiaCrewRuntimeSystem({
     return {
       id: 'character:alexia',
       status: activation?.isOnline() ? 'online' : activationState.state,
-      moving: activation?.isOnline() === true && moveTimeRemaining > 0,
+      moving: activation?.isOnline() === true && (moveTimeRemaining > 0 || following),
+      following,
       playerControlled: Boolean(isPlayerControlled()),
       activation: activationState,
       position: {
@@ -85,6 +121,7 @@ export function createAlexiaCrewRuntimeSystem({
     getSnapshot,
     move,
     stop,
+    setFollowing,
     powerOn: () => activation?.powerOn() || { ok: false, reason: 'activation-unavailable' },
     powerOff: () => activation?.powerOff() || { ok: false, reason: 'activation-unavailable' },
     runDiagnostics: () => activation?.runDiagnostics() || null,
@@ -158,7 +195,7 @@ export function createAlexiaCrewRuntimeSystem({
           },
           shutdown: () => {
             moveTimeRemaining = 0;
-            if (!isPlayerControlled()) actor?.core?.setMovement?.(0, 0);
+            if (!isPlayerControlled()) setMovement(0, 0);
           }
         },
         communication: {
@@ -197,6 +234,30 @@ export function createAlexiaCrewRuntimeSystem({
         return;
       }
       const dt = Math.max(0, Number(deltaSeconds) || 0);
+      if (following) {
+        const target = getFollowTarget?.();
+        const position = actor.group.position;
+        if (target && ['x', 'z'].every(axis => Number.isFinite(target[axis]))) {
+          const dx = target.x - position.x;
+          const dz = target.z - position.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance > 1.45) {
+            const step = Math.min(dt, (distance - 1.35) / moveSpeed);
+            const displacement = actor.group.userData?.positronicKernel?.movementDelta?.(
+              dx / distance, -dz / distance, moveSpeed, step
+            ) || [dx / distance * moveSpeed * step, dz / distance * moveSpeed * step];
+            const next = { x: position.x + displacement[0], y: position.y, z: position.z + displacement[1] };
+            const previous = { x: position.x, y: position.y, z: position.z };
+            if (!isFollowPositionBlocked?.(next) && isFollowPositionValid?.(next)) {
+              setTransform(next, Math.atan2(-dx, -dz), { x: 0, y: 1 });
+            } else {
+              setMovement(0, 0);
+            }
+          } else {
+            setMovement(0, 0);
+          }
+        }
+      }
       if (moveTimeRemaining > 0) {
         const state = actor.core.snapshot();
         const movement = state.movement || { x: 0, y: 0 };
@@ -209,16 +270,26 @@ export function createAlexiaCrewRuntimeSystem({
             movement.x / Math.max(1, magnitude) * moveSpeed * movementDelta,
             -movement.y / Math.max(1, magnitude) * moveSpeed * movementDelta
           ];
-          actor.group.position.x += displacement[0];
-          actor.group.position.z += displacement[1];
+          setTransform({
+            x: actor.group.position.x + displacement[0],
+            y: actor.group.position.y,
+            z: actor.group.position.z + displacement[1]
+          }, undefined, movement);
         }
         moveTimeRemaining = Math.max(0, moveTimeRemaining - dt);
         if (moveTimeRemaining === 0) stop();
       }
-      actor.update(dt, { position: actor.group.position, floorY });
+      if (characterRuntimeManager?.updatePreparedActor) {
+        characterRuntimeManager.updatePreparedActor('alexia-crew', dt, {
+          position: actor.group.position, floorY
+        });
+      } else {
+        actor.update(dt, { position: actor.group.position, floorY });
+      }
     },
     shutdown(context = {}) {
       activation?.powerOff();
+      following = false;
       stop();
       if (context.alexiaCrew === crewController) delete context.alexiaCrew;
       // O ator físico pertence ao Character Runtime Manager. Este sistema
