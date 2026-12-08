@@ -107,7 +107,6 @@ on:
       - feature/character-inventory-profiles
       - feature/alexia-embodied-awareness
       - feature/entity-registry-session-isolation-nameplates
-      - 'fix/**'
     paths:
       - "src/**"
       - "public/**"
