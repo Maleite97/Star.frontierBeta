@@ -51,7 +51,8 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
         const intersections = raycaster.intersectObject(target.object, true) || [];
         for (const intersection of intersections) {
           if (!Number.isFinite(intersection?.distance) || intersection.distance < 0) continue;
-          if (closest && intersection.distance > closest.distance) continue;
+          // Keep the earlier (higher-priority) branch when two targets share the same hit distance.
+          if (closest && intersection.distance >= closest.distance) continue;
 
           closest = {
             id: target.id,
