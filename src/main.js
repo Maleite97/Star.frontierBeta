@@ -930,6 +930,7 @@ let shipYaw;
 let shipPitch;
 let shipVisual;
 let shipRuntimeLocator = null;
+let shipFleetManager = null;
 let locateFleetShip = null;
 let shipLandingGear;
 let shipLandingGearContactPoints = [];
@@ -1399,6 +1400,8 @@ async function startGame() {
         world: {
           isReady: () => Boolean(renderer),
           initializeWorld: init3D,
+          onWorldReady: () => shipFleetManager?.initialize(),
+          onShutdown: () => shipFleetManager?.shutdown({ preserveInstances: true }),
           registerEntities: context => {
             context.entityBindings = registerGameWorldEntities(context.entityManager, {
               earthSystem,
@@ -1705,6 +1708,7 @@ async function init3D() {
     shipPitch,
     shipVisual,
     shipRuntimeLocator,
+    shipFleetManager,
     locateFleetShip,
     engineFlames,
     engineLights,
