@@ -999,7 +999,8 @@ function renderDiagnosticSnapshot(stage,error=null) {
     'scene '+(scene?.children?.length??'—')+' objs · camera '+(camera?.type||'ausente')+'\n'+
     'render '+snapshot.render.successes+'/'+snapshot.render.calls+' · Runtime frames '+(snapshot.runtime.frameCount??'—')+'\n'+
     'Runtime '+(snapshot.runtime.status||'—')+' · WebGL perdido '+contextLost+'\n'+
-    'erro: '+(error?.message||renderDiagnostic.errors.at(-1)?.message||'nenhum');
+    'fase: '+(error?.runtimePhase||renderDiagnostic.errors.at(-1)?.phase||'—')+' · erro: '+(error?.message||renderDiagnostic.errors.at(-1)?.message||'nenhum')+'\\n'+
+    'stack: '+String(error?.stack||renderDiagnostic.errors.at(-1)?.stack||'—').split('\\n').slice(0,3).join(' | ');
   return snapshot;
 }
 function installRenderDiagnostic() {
@@ -1024,7 +1025,7 @@ function installRenderDiagnostic() {
   }
   if(!renderDiagnostic.listenersInstalled){
     renderDiagnostic.listenersInstalled=true;
-    window.addEventListener('error',e=>{renderDiagnostic.errors.push({type:'error',message:String(e.message||e.error)});renderDiagnosticSnapshot('window.error',e.error);});
+    window.addEventListener('error',e=>{renderDiagnostic.errors.push({type:'error',message:String(e.message||e.error),stack:e.error?.stack||null,phase:e.error?.runtimePhase||null});renderDiagnosticSnapshot('window.error',e.error);});
     window.addEventListener('unhandledrejection',e=>{renderDiagnostic.errors.push({type:'rejection',message:String(e.reason?.stack||e.reason)});renderDiagnosticSnapshot('unhandledrejection',e.reason);});
   }
   globalThis.__starFrontierRenderDiagnostics=renderDiagnostic;
