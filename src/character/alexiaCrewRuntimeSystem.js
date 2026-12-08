@@ -203,17 +203,20 @@ export function createAlexiaCrewRuntimeSystem({
     priority: 40,
     getController: () => crewController,
     initialize(context = {}) {
-      actor = characterRuntimeManager
-        ? characterRuntimeManager.prepareProfile?.('alexia-crew') || null
-        : getActor();
+      if (typeof characterRuntimeManager?.getPreparedActor !== 'function' ||
+          typeof characterRuntimeManager?.setPreparedActorTransform !== 'function' ||
+          typeof characterRuntimeManager?.setPreparedActorMovement !== 'function' ||
+          typeof characterRuntimeManager?.updatePreparedActor !== 'function') {
+        throw new TypeError('O Character Runtime Manager não disponibilizou as operações físicas da Alexia.');
+      }
+      actor = characterRuntimeManager.getPreparedActor('alexia-crew');
       ai = context.shipComputerAI || null;
       if (!actor) {
-        context.alexiaCrew = { id: 'character:alexia', status: 'offline', moving: false };
-        return;
+        throw new Error('A Alexia não foi preparada no nascimento coordenado pelo Character Runtime Manager.');
       }
       if (!actor.group || !actor.core ||
           typeof actor.initialize !== 'function' || typeof actor.update !== 'function') {
-        throw new TypeError('O corpo físico independente da Alexia está incompleto.');
+        throw new TypeError('O ator preparado pelo Character Runtime Manager está incompleto.');
       }
 
       activation = createActivationController();
