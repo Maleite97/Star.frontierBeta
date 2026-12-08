@@ -384,6 +384,11 @@ export function createCharacterEquipmentSystem(gameState, {
 
   return Object.freeze({
     initialize,
+    refreshVisuals() {
+      if (!initialized) return false;
+      syncVisuals();
+      return true;
+    },
     snapshot,
     equip,
     unequip,
