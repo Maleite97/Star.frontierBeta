@@ -60,9 +60,17 @@ export function createCharacterRuntimeManager({
     if (existing) return existing;
     const actor = resolveActor(profile);
     if (!actor) return null;
-    const prepared = prepareActor(actor, profile);
-    if (prepared === false) return null;
-    preparedActors.set(profile.id, actor);
+    try {
+      const prepared = prepareActor(actor, profile);
+      if (prepared === false) {
+        actor.dispose?.();
+        return null;
+      }
+      preparedActors.set(profile.id, actor);
+    } catch (error) {
+      try { actor.dispose?.(); } catch (disposeError) { reportError(disposeError); }
+      throw error;
+    }
     const eventType = 'starfrontier:character-actor-prepared';
     const EventCtor = documentRef?.defaultView?.CustomEvent || globalThis.CustomEvent;
     if (typeof EventCtor === 'function' && typeof documentRef?.dispatchEvent === 'function') {
@@ -231,6 +239,10 @@ export function createCharacterRuntimeManager({
     dispose() {
       if (disposed) return false;
       shutdown();
+      for (const actor of preparedActors.values()) {
+        try { actor?.dispose?.(); } catch (error) { reportError(error); }
+      }
+      preparedActors.clear();
       try { onDispose(); } catch (error) { reportError(error); }
       disposed = true;
       return true;
