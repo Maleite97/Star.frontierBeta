@@ -10,9 +10,9 @@ const MOVEMENT = Object.freeze({
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 /**
- * Runtime do corpo físico e do ciclo de ativação da Alexia.
- * A IA permanece única no Ship Computer; este sistema conecta o corpo
- * e libera suas funções de tripulante somente após a sequência positrônica.
+ * Runtime de autonomia e ativação da Alexia.
+ * A IA permanece única no Ship Computer; o corpo físico é criado,
+ * atualizado e liberado exclusivamente pelo Character Runtime Manager.
  */
 export function createAlexiaCrewRuntimeSystem({
   characterRuntimeManager = null,
