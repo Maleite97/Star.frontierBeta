@@ -66,3 +66,20 @@ test('Raycast Core rejeita ramificações inválidas e nomes duplicados', () => 
   core.registerBranch('characters', { getTargets: () => [] });
   assert.throws(() => core.registerBranch('characters', { getTargets: () => [] }), /já registrada/);
 });
+
+test('Raycast Core preserva a prioridade da ramificação em acertos à mesma distância', () => {
+  const consoleObject = {};
+  const worldObject = {};
+  const raycaster = makeRaycaster(new Map([
+    [consoleObject, [{ distance: 3, object: consoleObject }]],
+    [worldObject, [{ distance: 3, object: worldObject }]]
+  ]));
+  const core = createRaycastCore({ raycaster });
+  core.registerBranch('world', { getTargets: () => [{ id: 'world:ship', object: worldObject }] }, { priority: 0 });
+  core.registerBranch('consoles', { getTargets: () => [{ id: 'console:bridge', object: consoleObject }] }, { priority: 20 });
+
+  const hit = core.castFromCamera({ camera: {} });
+
+  assert.equal(hit.id, 'console:bridge');
+  assert.equal(hit.branch, 'consoles');
+});
