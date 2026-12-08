@@ -1304,6 +1304,7 @@ async function startGame() {
           },
           onDispose: () => {
             playerCharacterActor?.dispose?.();
+            alexiaCharacter?.dispose?.();
             for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
             runtimeCharacterActors.clear();
           },
