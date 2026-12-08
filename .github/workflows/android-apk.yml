@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/ship-computer-character-separation
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
       - feature/planetary-transport-terrain-reference-cores
@@ -52,6 +53,7 @@ on:
       - feature/entity-registry-session-isolation-nameplates
       - feature/boot-performance-core
     paths:
+      - ".github/workflows/**"
       - "src/**"
       - "public/**"
       - "scripts/**"
@@ -78,6 +80,7 @@ on:
       - feature/dilithium-inventory-refinery-transfer
       - feature/refinery-hologram-console-interaction
       - main
+      - feat/character-runtime-manager
       - integration/consolidated-beta-2026-12
       - fix/aurora-decks-1-3-unified-floor-geometry
       - feature/aurora-interior-wall-lighting-controls
