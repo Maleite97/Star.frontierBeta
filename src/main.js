@@ -972,6 +972,63 @@ const shipEarthContactPoints = [
 ];
 
 let active = false;
+const renderDiagnostic = { session:0, calls:0, successes:0, history:[], errors:[], cube:null, panel:null, listenersInstalled:false };
+function renderDiagnosticSnapshot(stage,error=null) {
+  const canvas=renderer?.domElement||null, rect=canvas?.getBoundingClientRect?.();
+  const size=renderer?.getSize?.(new THREE.Vector2()), buffer=renderer?.getDrawingBufferSize?.(new THREE.Vector2());
+  const viewport=displayMetricsAdapter.getSnapshot();
+  let contextLost=null; try { contextLost=renderer?.getContext?.().isContextLost?.()??null; } catch {}
+  const snapshot={
+    session:renderDiagnostic.session,stage,time:new Date().toISOString(),renderer:Boolean(renderer),
+    canvas:Boolean(canvas),connected:Boolean(canvas?.isConnected),canvasParent:canvas?.parentElement?.id||null,
+    canvasSize:canvas?[canvas.width,canvas.height,canvas.clientWidth,canvas.clientHeight,rect?.width??null,rect?.height??null]:null,
+    viewport,rendererSize:size?[size.x,size.y]:null,drawingBuffer:buffer?[buffer.x,buffer.y]:null,
+    camera:camera?{type:camera.type,uuid:camera.uuid,position:camera.position.toArray(),aspect:camera.aspect}:null,
+    scene:scene?{uuid:scene.uuid,children:scene.children.length,background:scene.background?.isColor?'#'+scene.background.getHexString():null}:null,
+    runtime:{status:runtimeBridge?.status??null,frameCount:runtimeBridge?.frameCount??null,lastError:runtimeBridge?.lastError?.message||null,systems:runtimeBridge?.listSystems?.()||[]},
+    render:{calls:renderDiagnostic.calls,successes:renderDiagnostic.successes,frame:renderer?.info?.render?.frame??null,drawCalls:renderer?.info?.render?.calls??null,contextLost},
+    errors:renderDiagnostic.errors.slice(-3),error:error?String(error?.stack||error?.message||error):null
+  };
+  renderDiagnostic.history.push(snapshot); if(renderDiagnostic.history.length>60)renderDiagnostic.history.shift();
+  globalThis.__starFrontierRenderDiagnostics=renderDiagnostic;
+  console.info('[SF render diagnostic]',snapshot);
+  if(renderDiagnostic.panel)renderDiagnostic.panel.textContent=
+    'SF DIAG · entrada '+snapshot.session+' · '+stage+'\n'+
+    'renderer '+snapshot.renderer+' · canvas '+snapshot.connected+' · '+(snapshot.canvasSize||'ausente')+'\n'+
+    'viewport '+viewport.width+'×'+viewport.height+' · buffer '+(buffer?buffer.x+'×'+buffer.y:'—')+'\n'+
+    'scene '+(scene?.children?.length??'—')+' objs · camera '+(camera?.type||'ausente')+'\n'+
+    'render '+snapshot.render.successes+'/'+snapshot.render.calls+' · Runtime frames '+(snapshot.runtime.frameCount??'—')+'\n'+
+    'Runtime '+(snapshot.runtime.status||'—')+' · WebGL perdido '+contextLost+'\n'+
+    'erro: '+(error?.message||renderDiagnostic.errors.at(-1)?.message||'nenhum');
+  return snapshot;
+}
+function installRenderDiagnostic() {
+  if(!renderer||!scene||!camera)return;
+  scene.background=new THREE.Color(0xff00ff);
+  if(!renderDiagnostic.cube){
+    renderDiagnostic.cube=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.6,1.6),new THREE.MeshBasicMaterial({color:0x00ff00}));
+    renderDiagnostic.cube.name='TEMP_RENDER_DIAGNOSTIC_GREEN_CUBE';
+  }
+  if(renderDiagnostic.cube.parent!==scene)scene.add(renderDiagnostic.cube);
+  if(!renderDiagnostic.panel){
+    renderDiagnostic.panel=document.createElement('pre');
+    renderDiagnostic.panel.style.cssText='position:fixed;top:72px;left:8px;z-index:99999;max-width:88vw;padding:7px;background:#000e;color:white;font:10px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
+    document.body.appendChild(renderDiagnostic.panel);
+  }
+  if(!renderDiagnostic.listenersInstalled){
+    renderDiagnostic.listenersInstalled=true;
+    window.addEventListener('error',e=>{renderDiagnostic.errors.push({type:'error',message:String(e.message||e.error)});renderDiagnosticSnapshot('window.error',e.error);});
+    window.addEventListener('unhandledrejection',e=>{renderDiagnostic.errors.push({type:'rejection',message:String(e.reason?.stack||e.reason)});renderDiagnosticSnapshot('unhandledrejection',e.reason);});
+  }
+  globalThis.__starFrontierRenderDiagnostics=renderDiagnostic;
+}
+function positionRenderDiagnosticCube(){
+  if(!renderDiagnostic.cube||!camera)return;
+  camera.updateMatrixWorld(true);
+  renderDiagnostic.cube.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()),8);
+  renderDiagnostic.cube.quaternion.copy(camera.quaternion);
+  renderDiagnostic.cube.updateMatrixWorld(true);
+}
 let runtimeBridge = null;
 let cameraRuntimeInput = null;
 let cameraRuntimeService = null;
@@ -1122,7 +1179,8 @@ async function bootApplication() {
 
 async function startGame() {
   if (launching) return;
-
+  renderDiagnostic.session+=1; renderDiagnostic.calls=0; renderDiagnostic.successes=0;
+  installRenderDiagnostic(); renderDiagnosticSnapshot('startGame:entry');
   launching = true;
   active = false;
 
@@ -1464,7 +1522,17 @@ async function startGame() {
               shipYaw?.rotation.y ?? 0
             ),
             orbitSystem, solarSystemDynamics, solarSystemPresentation, earthTimeCore, asteroidSystem, lightingSystem, renderer, scene, $
-          }))
+          })),
+          render: () => {
+            positionRenderDiagnosticCube();
+            renderDiagnostic.calls += 1;
+            try { renderer.render(scene,camera); renderDiagnostic.successes += 1; }
+            catch(error) {
+              renderDiagnostic.errors.push({type:'renderer.render',message:String(error?.stack||error?.message||error)});
+              renderDiagnosticSnapshot('renderer.render:exception',error); throw error;
+            }
+            if(renderDiagnostic.successes<=5||renderDiagnostic.successes%60===0)renderDiagnosticSnapshot('renderer.render:success');
+          }
         }
       });
     }
@@ -1494,6 +1562,7 @@ async function startGame() {
     // O marco só avança depois que o núcleo e os registros de sistemas/entidades foram preparados.
     await loadingStep(38, 'Núcleo e sistemas registrados. Inicializando a missão...');
 
+    renderDiagnosticSnapshot('runtime:before-initialize');
     const runtimeInitialized = await runtimeBridge.initialize({
       state,
       getScene: () => scene,
@@ -1503,6 +1572,7 @@ async function startGame() {
     if (!runtimeInitialized) {
       throw new Error('O Runtime não conseguiu inicializar seus sistemas.');
     }
+    renderDiagnosticSnapshot('runtime:initialized');
     await loadingStep(84, 'Sistemas do Runtime inicializados. Preparando o explorador...');
     // Referencial próprio: posição local preservada, sem herdar a hierarquia do casco.
     characterDeckFrame = new THREE.Group();
@@ -1543,16 +1613,19 @@ async function startGame() {
     if (!runtimeBridge.startFrameLoop()) {
       throw new Error('O Runtime não conseguiu iniciar o relógio de frames.');
     }
+    renderDiagnosticSnapshot('runtime:frame-loop-started');
     await loadingStep(100, 'Todos os sistemas prontos. Boa viagem, piloto.');
     startupExperience.stop();
     loadingScreen?.classList.add('hidden');
     active = true;
+    renderDiagnosticSnapshot('gameplay:active');
 
     updateWallet();
     toast('Setor Orion: aproxime-se dos asteroides para minerar.');
   } catch (error) {
     startupExperience.stop();
     console.error(`Falha ao iniciar Star Frontier na etapa: ${startupStage}`, error);
+    renderDiagnosticSnapshot('startGame:catch',error);
 
     active = false;
     try {
@@ -1901,6 +1974,8 @@ async function init3D() {
   characterModel.group.updateWorldMatrix(true, false);
   updateCharacterCamera();
   camera.updateMatrixWorld(true);
+  installRenderDiagnostic();
+  renderDiagnosticSnapshot('init3D:complete');
 
   window.removeEventListener('resize', resize3D);
   window.addEventListener('resize', resize3D);
