@@ -61,7 +61,7 @@ export function createAlexiaCrewRuntimeSystem({
 
   function setFollowing(enabled) {
     following = Boolean(enabled);
-    if (!following) setMovement(0, 0);
+    if (!following && !isPlayerControlled()) setMovement(0, 0);
     return { accepted: true, following };
   }
 
@@ -230,7 +230,9 @@ export function createAlexiaCrewRuntimeSystem({
       if (following && moveTimeRemaining <= 0) {
         const target = getFollowTarget?.();
         const position = actor.group.position;
-        if (target && ['x', 'z'].every(axis => Number.isFinite(target[axis]))) {
+        if (!target || !['x', 'z'].every(axis => Number.isFinite(target[axis]))) {
+          setMovement(0, 0);
+        } else {
           const dx = target.x - position.x;
           const dz = target.z - position.z;
           const distance = Math.hypot(dx, dz);
