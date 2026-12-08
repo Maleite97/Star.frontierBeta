@@ -80,8 +80,30 @@ export function registerGameWorldEntities(manager, world = {}) {
   if (has('ship:interior') && has('ship:exploration')) ensureRelation(manager, 'ship:interior', 'installed-in', 'ship:exploration');
   if (has('ship:external-elevator') && has('ship:exploration')) ensureRelation(manager, 'ship:external-elevator', 'attached-to', 'ship:exploration');
 
+  function bindObject(entityId, object) {
+    if (typeof entityId !== 'string' || !manager.get(entityId) ||
+        !object || typeof object !== 'object') return false;
+    const previousObject = liveObjects.get(entityId);
+    if (previousObject && previousObject !== object) objectIds.delete(previousObject);
+    const previousId = objectIds.get(object);
+    if (previousId && previousId !== entityId) liveObjects.delete(previousId);
+    liveObjects.set(entityId, object);
+    objectIds.set(object, entityId);
+    return true;
+  };
+
+  function unbindObject(entityId, expectedObject = null) {
+    const current = liveObjects.get(entityId);
+    if (!current || (expectedObject && current !== expectedObject)) return false;
+    liveObjects.delete(entityId);
+    objectIds.delete(current);
+    return true;
+  }
+
   return Object.freeze({
     registered: [...registered],
+    bindObject,
+    unbindObject,
     getObject(entityId) { return liveObjects.get(entityId) ?? null; },
     getEntityId(object) { return object && typeof object === 'object' ? objectIds.get(object) ?? null : null; },
     entries() { return [...liveObjects.entries()]; }
