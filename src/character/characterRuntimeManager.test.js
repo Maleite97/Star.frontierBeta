@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCharacterRuntimeManager } from './characterRuntimeManager.js';
+
+function createDocumentMock() {
+  const listeners = new Map();
+  return {
+    listeners,
+    addEventListener(name, callback) { listeners.set(name, callback); },
+    removeEventListener(name) { listeners.delete(name); },
+    dispatch(name, detail) {
+      let prevented = false;
+      listeners.get(name)?.({ detail, preventDefault() { prevented = true; } });
+      return !prevented;
+    }
+  };
+}
+
+function createManager(profiles, activeId) {
+  const registry = new Map(profiles.map(profile => [profile.id, structuredClone(profile)]));
+  return {
+    getActive: () => structuredClone(registry.get(activeId)),
+    get: id => registry.has(id) ? structuredClone(registry.get(id)) : null,
+    update(id, changes) {
+      const current = registry.get(id);
+      if (!current) return { accepted: false };
+      registry.set(id, { ...current, ...changes });
+      return { accepted: true };
+    },
+    select(id) { activeId = id; }
+  };
+}
+
+test('prepara o ator físico antes de ativar o perfil selecionado', () => {
+  const profile = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  let initialized = false;
+  const actor = {
+    id: 'alexia',
+    initialize() { initialized = true; },
+    core: { snapshot: () => ({ initialized }) }
+  };
+  const activated = [];
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => actor,
+    onActivate: value => activated.push(value.id)
+  });
+
+  assert.equal(runtime.initialize(), true);
+  assert.equal(initialized, true);
+  assert.deepEqual(activated, ['alexia']);
+  assert.equal(runtime.getSnapshot().status, 'ready');
+  runtime.shutdown();
+});
+
+test('bloqueia a inicialização da gameplay quando o ator não fica pronto', () => {
+  const profile = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  const documentRef = createDocumentMock();
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => ({ id: 'alexia' }),
+    prepareActor: () => false,
+    documentRef
+  });
+
+  assert.throws(() => runtime.initialize(), /não ficou pronto/);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+  assert.equal(runtime.getActiveActor(), null);
+});
+
+test('remove o listener no shutdown e aceita uma nova sessão do Runtime', () => {
+  const profile = { id: 'player-primary', name: 'Max', data: {} };
+  const actor = { id: 'max' };
+  const documentRef = createDocumentMock();
+  const runtime = createCharacterRuntimeManager({
+    manager: createManager([profile], profile.id),
+    resolveActor: () => actor,
+    documentRef
+  });
+
+  assert.equal(runtime.initialize(), true);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), true);
+  assert.equal(runtime.shutdown(), true);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), false);
+  assert.equal(runtime.getSnapshot().status, 'stopped');
+
+  assert.equal(runtime.initialize(), true);
+  assert.equal(documentRef.listeners.has('starfrontier:character-selected'), true);
+  runtime.shutdown();
+});
+
+test('não desativa o ator atual quando o próximo perfil não pode ser preparado', () => {
+  const first = { id: 'player-primary', name: 'Max', data: {} };
+  const second = { id: 'alexia-crew', name: 'Alexia', data: {} };
+  const manager = createManager([first, second], first.id);
+  const actor = { id: 'max' };
+  const documentRef = createDocumentMock();
+  const runtime = createCharacterRuntimeManager({
+    manager,
+    documentRef,
+    resolveActor: profile => profile.id === first.id ? actor : null
+  });
+
+  runtime.initialize();
+  assert.equal(documentRef.dispatch('starfrontier:character-selected', { profile: second }), false);
+  assert.equal(runtime.getActiveActor(), actor);
+  assert.equal(runtime.getActiveProfile().id, first.id);
+  runtime.shutdown();
+});
+
+
+test('persiste a sessão do personagem anterior e restaura a sessão do próximo', () => {
+  const first = { id: 'player-primary', name: 'Max', data: {} };
+  const second = { id: 'alexia-crew', name: 'Alexia', data: { session: { position: { x: 4, y: 2, z: -8 } } } };
+  const manager = createManager([first, second], first.id);
+  const actors = { [first.id]: { id: 'max' }, [second.id]: { id: 'alexia' } };
+  const documentRef = createDocumentMock();
+  const restored = [];
+  const runtime = createCharacterRuntimeManager({
+    manager,
+    documentRef,
+    resolveActor: profile => actors[profile.id],
+    captureSession: actor => ({ actorId: actor.id, saved: true }),
+    restoreSession: (actor, session) => restored.push([actor.id, session])
+  });
+
+  runtime.initialize();
+  assert.equal(documentRef.dispatch('starfrontier:character-selected', { profile: second }), true);
+  assert.deepEqual(manager.get(first.id).data.session, { actorId: 'max', saved: true });
+  assert.deepEqual(restored, [
+    ['max', null],
+    ['alexia', { position: { x: 4, y: 2, z: -8 } }]
+  ]);
+  runtime.shutdown();
+  assert.deepEqual(manager.get(second.id).data.session, { actorId: 'alexia', saved: true });
+});

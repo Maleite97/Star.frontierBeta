@@ -259,8 +259,8 @@ export function createCharacterIdentityRuntimeSystem({
         }))
       };
     },
-    dispose() {
-      if (!initialized) return;
+    shutdown() {
+      if (!initialized) return false;
       documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
       documentRef?.removeEventListener?.('starfrontier:character-roster-updated', handleRosterUpdate);
       for (const entry of nameplates.values()) {
@@ -271,6 +271,10 @@ export function createCharacterIdentityRuntimeSystem({
       nameplates.clear();
       registeredProfiles.clear();
       initialized = false;
+      return true;
+    },
+    dispose() {
+      return this.shutdown();
     }
   };
 }

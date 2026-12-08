@@ -4,7 +4,7 @@ import { saveState } from '../../storage.js';
 import { createEntityRuntimeSystem } from './entitySystem.js';
 import { createCharacterRuntimeSystem } from './characterSystem.js';
 import { createCharacterRosterRuntimeSystem } from './characterRosterSystem.js';
-import { createCharacterActorRuntimeSystem } from './characterActorRuntimeSystem.js';
+import { createCharacterRuntimeManager } from '../../../character/characterRuntimeManager.js';
 import { createCharacterIdentityRuntimeSystem } from '../../../character/characterIdentityRuntimeSystem.js';
 import { createWorldRuntimeSystem } from './worldSystem.js';
 import { createShipComputerRuntimeSystem } from './shipComputerSystem.js';
@@ -74,7 +74,7 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     manager: characterManager,
     onProfileChange: onCharacterProfileChange
   }));
-  if (characterActors) runtime.registerSystem('character-actors', createCharacterActorRuntimeSystem(characterActors));
+  if (characterActors) runtime.registerSystem('character-runtime-manager', createCharacterRuntimeManager(characterActors));
   if (characterManager && characterActors?.resolveActor) {
     runtime.registerSystem('character-identity', createCharacterIdentityRuntimeSystem({ entityManager, characterManager, resolveActor: characterActors.resolveActor }));
   }

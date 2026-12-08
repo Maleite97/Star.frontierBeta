@@ -23,22 +23,27 @@ export function createCharacterRosterRuntimeSystem({
     publish(manager.getActive());
   }
 
+  function shutdown() {
+    if (!initialized) return false;
+    documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
+    initialized = false;
+    activeProfile = null;
+    return true;
+  }
+
   return {
     priority: 8,
     initialize() {
-      if (initialized) return;
+      if (initialized) return false;
       initialized = true;
       publish(manager.getActive());
       documentRef?.addEventListener?.('starfrontier:character-selected', handleSelection);
+      return true;
     },
     getActiveProfile() {
       return activeProfile ? { ...activeProfile } : null;
     },
-    dispose() {
-      if (!initialized) return;
-      documentRef?.removeEventListener?.('starfrontier:character-selected', handleSelection);
-      initialized = false;
-      activeProfile = null;
-    }
+    shutdown,
+    dispose: shutdown
   };
 }
