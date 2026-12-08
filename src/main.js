@@ -1320,10 +1320,12 @@ async function startGame() {
             if (actor !== alexiaCharacter && actor.group) actor.group.visible = false;
           },
           onDispose: () => {
-            playerCharacterActor?.dispose?.();
-            alexiaCharacter?.dispose?.();
+            playerCharacterActor = null;
             alexiaCharacter = null;
-            for (const actor of runtimeCharacterActors.values()) actor?.dispose?.();
+            playerCharacterModel = null;
+            playerCharacterAnimator = null;
+            playerCharacterWeaponController = null;
+            playerCharacterPhysics = null;
             runtimeCharacterActors.clear();
           },
           onActivate: (actor, profile, previousActor, previousProfile) => {
