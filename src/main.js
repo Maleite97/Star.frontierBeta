@@ -973,8 +973,6 @@ const shipEarthContactPoints = [
 
 let active = false;
 let runtimeBridge = null;
-let runtimeRaycastCore = null;
-let runtimeRaycastBranches = null;
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   void runtimeBridge?.dispose();
@@ -1187,10 +1185,6 @@ async function startGame() {
         onUnavailable: message => toast(message)
       });
       registerGameRuntimeSystems(runtimeBridge, {
-        onRaycastCoreReady: (core, branches) => {
-          runtimeRaycastCore = core;
-          runtimeRaycastBranches = branches;
-        },
         maxAIProvider: createMaxCharacterAI({
           databaseAdapter: {
             load: () => state.maxCharacterAIDatabase || null,
