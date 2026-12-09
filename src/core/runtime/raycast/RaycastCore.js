@@ -49,7 +49,8 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
 
       for (const target of targets) {
         if (!target || typeof target.id !== 'string' || !target.object ||
-            target.enabled === false || target.object.visible === false) continue;
+            target.enabled === false ||
+            (target.object.visible === false && target.raycastWhenInvisible !== true)) continue;
 
         const intersections = raycaster.intersectObject(target.object, true) || [];
         for (const intersection of intersections) {

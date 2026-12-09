@@ -23,6 +23,8 @@ export function createCharacterRaycastBranch({ getPreparedActor } = {}) {
           profileId,
           label,
           object,
+          // A visibilidade controla a renderização, não a existência do alvo para consultas.
+          raycastWhenInvisible: true,
           metadata: { kind: 'character', profileId, label }
         }];
       });

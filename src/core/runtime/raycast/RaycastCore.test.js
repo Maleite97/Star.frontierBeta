@@ -31,7 +31,7 @@ test('Raycast Core escolhe o alvo atingido mais próximo entre ramificações', 
   assert.equal(core.getLastHit(), hit);
 });
 
-test('Raycast Core ignora alvos desabilitados e objetos invisíveis', () => {
+test('Raycast Core ignora alvos desabilitados e objetos invisíveis por padrão', () => {
   const disabled = { visible: true };
   const invisible = { visible: false };
   const raycaster = makeRaycaster(new Map([
@@ -48,6 +48,26 @@ test('Raycast Core ignora alvos desabilitados e objetos invisíveis', () => {
 
   assert.equal(core.castFromCamera({ camera: {} }), null);
   assert.equal(core.getLastHit(), null);
+});
+
+test('Raycast Core permite consultar objeto invisível quando a ramificação autoriza explicitamente', () => {
+  const invisible = { visible: false };
+  const raycaster = makeRaycaster(new Map([
+    [invisible, [{ distance: 2, object: invisible }]]
+  ]));
+  const core = createRaycastCore({ raycaster });
+  core.registerBranch('characters', {
+    getTargets: () => [{
+      id: 'character:max',
+      object: invisible,
+      raycastWhenInvisible: true
+    }]
+  });
+
+  const hit = core.castFromCamera({ camera: {} });
+
+  assert.equal(hit?.id, 'character:max');
+  assert.equal(hit?.object, invisible);
 });
 
 test('Raycast Core limpa o resultado quando não há câmera ou acerto', () => {

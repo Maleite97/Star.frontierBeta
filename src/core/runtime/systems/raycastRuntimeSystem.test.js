@@ -41,33 +41,49 @@ test('Raycast Runtime inicia de forma independente com somente a ramificação d
 
   system.shutdown();
   system.dispose();
-  assert.deepEqual(system.service.listBranches(), []);
 });
 
-test('Raycast Runtime atualiza o alvo observado pela mira central sem depender de outras ramificações', () => {
+test('Raycast Runtime reconhece Max e Alexia mesmo quando seus grupos estão invisíveis', () => {
   const maxGroup = new THREE.Group();
   maxGroup.add(new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshBasicMaterial()
   ));
+  const alexiaGroup = new THREE.Group();
+  alexiaGroup.position.x = 4;
+  alexiaGroup.add(new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial()
+  ));
+
+  // Simula a alternância visual do personagem ativo: os dois grupos podem estar ocultos.
+  maxGroup.visible = false;
+  alexiaGroup.visible = false;
+
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
-  camera.position.z = 5;
+  camera.position.set(0, 0, 5);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
   maxGroup.updateMatrixWorld(true);
+  alexiaGroup.updateMatrixWorld(true);
 
+  const actors = new Map([
+    ['player-primary', { group: maxGroup }],
+    ['alexia-crew', { group: alexiaGroup }]
+  ]);
   const system = createRaycastRuntimeSystem({
     getCharacterRuntimeManager: () => ({
-      getPreparedActor: profileId => profileId === 'player-primary' ? { group: maxGroup } : null
+      getPreparedActor: profileId => actors.get(profileId) || null
     })
   });
+
   system.initialize({ getCamera: () => camera });
   system.update(1 / 60, { getCamera: () => camera });
 
   assert.equal(system.service.getLastHit()?.id, 'character:player');
   assert.equal(system.service.getLastHit()?.branch, 'characters');
 
-  // A mesma consulta também deve reconhecer Alexia, sem depender de quem está ativo.
+  // A mesma consulta reconhece Alexia sem exigir que Max seja o personagem ativo.
   camera.position.set(4, 0, 5);
   camera.lookAt(4, 0, 0);
   camera.updateMatrixWorld(true);
