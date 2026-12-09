@@ -246,7 +246,10 @@ export async function createGameWorld({
       });
       return { position: placement.worldPosition, normal: placement.worldNormal };
     },
-    getActors: () => ({ ship, character: characterModel.group }),
+    // O mundo pode ser montado antes de o Character Runtime preparar o ator ativo.
+    // A ausência temporária do personagem deve ser tratada como ator indisponível,
+    // nunca como uma exceção durante a inicialização do Three.js.
+    getActors: () => ({ ship, character: characterModel?.group ?? null }),
     moveActor: (actor, resolved, { actor: actorId, destination } = {}) => {
       if (actorId === 'character' && destination?.id === 'ship-deck-2') {
         shipVisual.updateWorldMatrix(true, false);
