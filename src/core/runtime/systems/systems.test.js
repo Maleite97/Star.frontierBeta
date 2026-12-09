@@ -94,13 +94,44 @@ test('game runtime systems are registered in deterministic lifecycle order', () 
 
   assert.deepEqual(runtime.systems.map(system => system.name), [
     'entity-manager', 'character', 'character-runtime-manager', 'world',
-    'ship-computer', 'alexia-crew', 'raycast-core', 'warp-core-power',
-    'gameplay', 'deflector-core', 'orbital-physics'
+    'world-entity-bindings', 'ship-computer', 'alexia-crew', 'raycast-core',
+    'warp-core-power', 'gameplay', 'deflector-core', 'orbital-physics'
   ]);
-  assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 25, 20, 30, 40, 80, 39, 40, 45, 45]);
+  assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 25, 20, 30, 30, 40, 80, 39, 40, 45, 45]);
 });
 
 
+
+test('registra entidades do mundo somente depois que Max e Alexia foram preparados', async () => {
+  const runtime = fakeRuntime();
+  const deps = dependencies();
+  const prepared = new Set();
+  const registeredWithActors = [];
+
+  deps.characterActors.resolveActor = profile => ({
+    group: { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, userData: {} },
+    core: { snapshot: () => ({ initialized: true }), setMovement() {} },
+    initialize() { prepared.add(profile.id); },
+    update() {}
+  });
+  deps.world = {
+    isReady: () => true,
+    initializeWorld() {},
+    registerEntities() {
+      registeredWithActors.push([...prepared].sort());
+    }
+  };
+
+  registerGameRuntimeSystems(runtime, deps);
+  const context = {};
+  const ordered = ['world', 'character-runtime-manager', 'world-entity-bindings']
+    .map(name => runtime.systems.find(system => system.name === name))
+    .sort((a, b) => a.priority - b.priority);
+
+  for (const system of ordered) await system.initialize?.(context);
+
+  assert.deepEqual(registeredWithActors, [['alexia-crew', 'player-primary']]);
+});
 
 test('não registra o sistema físico da Alexia quando o gerenciador central não foi fornecido', () => {
   const runtime = fakeRuntime();
