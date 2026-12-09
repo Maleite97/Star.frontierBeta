@@ -91,7 +91,16 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
       getPreparedActor: profileId => characterRuntimeManager?.getPreparedActor(profileId) || null
     }));
   }
-  runtime.registerSystem('world', createWorldRuntimeSystem(world));
+  // A cena fornece as fábricas dos atores; os bindings de entidades dependem
+  // dos atores já preparados pelo Character Runtime Manager (prioridade 25).
+  const worldRuntimeConfig = world ? { ...world, registerEntities: () => {} } : world;
+  runtime.registerSystem('world', createWorldRuntimeSystem(worldRuntimeConfig));
+  runtime.registerSystem('world-entity-bindings', {
+    priority: 30,
+    initialize(context = {}) {
+      world?.registerEntities?.(context);
+    }
+  });
   const shipComputerRuntime = shipComputer && typeof shipComputer.registerSystems === 'function'
     ? { ...shipComputer, onboardAI: shipComputer.onboardAI || null, registerSystems: () => shipComputer.registerSystems(deflector) }
     : shipComputer;
