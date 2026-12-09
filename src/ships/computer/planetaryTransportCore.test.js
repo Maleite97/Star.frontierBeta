@@ -172,3 +172,22 @@ test('prepares the selected Earth destination without moving the actor or consum
   assert.equal(moved, false);
   assert.equal(consumed, 0);
 });
+
+
+test('transporte trata personagem ainda não preparado como indisponível sem lançar exceção', () => {
+  const core = createPlanetaryTransportCore({
+    resolveDestination: () => ({ position: { x: 1, y: 2, z: 3 } }),
+    moveActor: () => { throw new Error('não deve mover ator ausente'); },
+    getActors: () => ({ ship: {}, character: null })
+  });
+  core.registerDestination({ id: 'site', latitudeDeg: 0, longitudeDeg: 0 });
+
+  assert.deepEqual(core.teleport('site', { actor: 'character' }), {
+    ok: false,
+    reason: 'actor-unavailable'
+  });
+  assert.deepEqual(core.transferToPosition({ position: { x: 4, y: 5, z: 6 } }), {
+    ok: false,
+    reason: 'actor-unavailable'
+  });
+});

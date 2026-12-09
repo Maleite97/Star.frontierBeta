@@ -24,6 +24,7 @@ import { createCharacterAIManager } from '../../../character/characterAIManager.
 import { createAlexiaAIProviderAdapter } from '../../../character/alexiaAIProviderAdapter.js';
 import { createCharacterAIManagerRuntimeSystem } from './characterAIManagerSystem.js';
 import { createAudioMicrophoneRuntimeSystem } from './audioMicrophoneSystem.js';
+import { createRaycastRuntimeSystem } from './raycastRuntimeSystem.js';
 
 export function registerGameRuntimeSystems(runtime, dependencies) {
   if (!runtime || typeof runtime.registerSystem !== 'function') {
@@ -61,7 +62,8 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     cameraRuntime = null,
     memoryManager = null,
     characterAIManager: suppliedCharacterAIManager = null,
-    maxAIProvider = null
+    maxAIProvider = null,
+    onRaycastCoreReady = () => {}
   } = dependencies;
   let alexiaCrewRuntime = null;
   let characterRuntimeManager = null;
@@ -119,6 +121,10 @@ export function registerGameRuntimeSystems(runtime, dependencies) {
     });
     runtime.registerSystem('alexia-crew', alexiaCrewRuntime);
   }
+  runtime.registerSystem('raycast-core', createRaycastRuntimeSystem({
+    getCharacterRuntimeManager: () => characterRuntimeManager,
+    onReady: onRaycastCoreReady
+  }));
   if (shipManagementTerminal) {
     runtime.registerSystem('ship-management-terminal', createShipManagementTerminalRuntimeSystem(shipManagementTerminal));
   }

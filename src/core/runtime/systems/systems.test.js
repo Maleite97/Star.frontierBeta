@@ -94,10 +94,10 @@ test('game runtime systems are registered in deterministic lifecycle order', () 
 
   assert.deepEqual(runtime.systems.map(system => system.name), [
     'entity-manager', 'character', 'character-runtime-manager', 'world',
-    'ship-computer', 'alexia-crew', 'warp-core-power', 'gameplay',
-    'deflector-core', 'orbital-physics'
+    'ship-computer', 'alexia-crew', 'raycast-core', 'warp-core-power',
+    'gameplay', 'deflector-core', 'orbital-physics'
   ]);
-  assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 25, 20, 30, 40, 39, 40, 45, 45]);
+  assert.deepEqual(runtime.systems.map(system => system.priority), [5, 10, 25, 20, 30, 40, 80, 39, 40, 45, 45]);
 });
 
 
