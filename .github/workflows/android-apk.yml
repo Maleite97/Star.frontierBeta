@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/workflow-67-world-init-integration
       - fix/ship-computer-character-separation
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23
