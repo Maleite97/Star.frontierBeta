@@ -1575,6 +1575,15 @@ async function startGame() {
       characterCore.setGrounded(true);
     }
 
+    // O mundo é preparado antes do Character Runtime Manager, pois fornece as
+    // fábricas dos atores. A câmera só pode ser sincronizada após a ativação do ator.
+    if (!characterModel?.group) {
+      throw new Error('O Character Runtime Manager não ativou um personagem físico antes da preparação da câmera.');
+    }
+    characterModel.group.updateWorldMatrix(true, false);
+    updateCharacterCamera();
+    camera.updateMatrixWorld(true);
+
     startupStage = 'integração do personagem e HUD';
     updateCharacterHUD();
     await loadingStep(96, 'Personagem e interface preparados. Iniciando ciclo de jogo...');
@@ -1944,12 +1953,6 @@ async function init3D() {
   externalElevatorActionAvailable = false;
   lastEarthSurfaceRotationY = null;
   updateDeck4Clearance();
-
-  // Sincroniza a câmera com o personagem antes do primeiro frame renderizado.
-  // Isso evita reutilizar a posição da câmera da sessão anterior ao voltar do menu.
-  characterModel.group.updateWorldMatrix(true, false);
-  updateCharacterCamera();
-  camera.updateMatrixWorld(true);
 
   window.removeEventListener('resize', resize3D);
   window.addEventListener('resize', resize3D);
