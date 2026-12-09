@@ -35,6 +35,18 @@ import {
   STATION_WORLD_POSITION
 } from './earth/worldScale.js';
 
+export function createWorldActorResolver({ ship, getCharacterActor = () => null } = {}) {
+  if (typeof getCharacterActor !== 'function') {
+    throw new TypeError('O resolvedor do personagem do mundo precisa ser uma função.');
+  }
+  return () => ({
+    ship,
+    // Consulta tardia: o Character Runtime Manager continua sendo o único
+    // responsável por preparar e ativar o corpo físico do personagem.
+    character: getCharacterActor() ?? null
+  });
+}
+
 export async function createGameWorld({
   THREE,
   state,
@@ -43,6 +55,7 @@ export async function createGameWorld({
   loadingStep,
   characterCore,
   characterProfile = null,
+  getCharacterActor = () => null,
   characterEquipment,
   characterYaw,
   shipLandingTelemetry
@@ -249,7 +262,7 @@ export async function createGameWorld({
     // O mundo pode ser montado antes de o Character Runtime preparar o ator ativo.
     // A ausência temporária do personagem deve ser tratada como ator indisponível,
     // nunca como uma exceção durante a inicialização do Three.js.
-    getActors: () => ({ ship, character: characterModel?.group ?? null }),
+    getActors: createWorldActorResolver({ ship, getCharacterActor }),
     moveActor: (actor, resolved, { actor: actorId, destination } = {}) => {
       if (actorId === 'character' && destination?.id === 'ship-deck-2') {
         shipVisual.updateWorldMatrix(true, false);
