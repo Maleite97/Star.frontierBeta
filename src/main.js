@@ -1748,6 +1748,9 @@ async function init3D() {
     loadingStep,
     characterCore,
     characterProfile: getCharacterManager().getActive(),
+    // O Runtime pode preparar o personagem depois da criação do mundo.
+    // A função consulta a referência ativa sem assumir sua existência antecipadamente.
+    getCharacterActor: () => characterModel?.group ?? null,
     characterEquipment,
     characterYaw,
     shipLandingTelemetry
