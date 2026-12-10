@@ -13,6 +13,31 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
 
   const branches = new Map();
   let lastHit = null;
+  let lastDiagnostics = [];
+
+  function hasValidMatrixWorld(object) {
+    const elements = object?.matrixWorld?.elements;
+    return elements != null && elements.length === 16 &&
+      Array.from(elements).every(Number.isFinite);
+  }
+
+  // O Raycaster também lê matrixWorld dos descendentes ao intersectar recursivamente.
+  // Validar só o grupo raiz não protege contra filhos ainda não inicializados.
+  function findInvalidMatrixWorld(root) {
+    const pending = [root];
+    const visited = new Set();
+    while (pending.length) {
+      const object = pending.pop();
+      if (!object || typeof object !== 'object') return object ?? null;
+      if (visited.has(object)) continue;
+      visited.add(object);
+      if (!hasValidMatrixWorld(object)) return object;
+      if (Array.isArray(object.children)) {
+        for (const child of object.children) pending.push(child);
+      }
+    }
+    return null;
+  }
 
   function registerBranch(name, branch, { priority = 0 } = {}) {
     if (typeof name !== 'string' || !name.trim()) {
@@ -32,8 +57,14 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
   }
 
   function castFromCamera({ camera, ndc = { x: 0, y: 0 }, context = {} } = {}) {
-    if (!camera || !Number.isFinite(ndc?.x) || !Number.isFinite(ndc?.y)) {
+    lastDiagnostics = [];
+    if (!camera || !hasValidMatrixWorld(camera) ||
+        !Number.isFinite(ndc?.x) || !Number.isFinite(ndc?.y)) {
       lastHit = null;
+      if (camera) lastDiagnostics.push({
+        reason: 'camera-matrixWorld-unavailable',
+        id: null
+      });
       return null;
     }
 
@@ -51,6 +82,17 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
         if (!target || typeof target.id !== 'string' || !target.object ||
             target.enabled === false ||
             (target.object.visible === false && target.raycastWhenInvisible !== true)) continue;
+
+        const invalidObject = findInvalidMatrixWorld(target.object);
+        if (invalidObject) {
+          lastDiagnostics.push({
+            reason: 'target-matrixWorld-unavailable',
+            branch: entry.name,
+            id: target.id,
+            objectType: invalidObject.type || invalidObject.constructor?.name || 'unknown'
+          });
+          continue;
+        }
 
         const intersections = raycaster.intersectObject(target.object, true) || [];
         for (const intersection of intersections) {
@@ -83,6 +125,7 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
     registerBranch,
     castFromCamera,
     getLastHit() { return lastHit; },
+    getDiagnostics() { return lastDiagnostics.map(item => ({ ...item })); },
     listBranches() {
       return [...branches.values()]
         .map(({ name, priority }) => ({ name, priority }))
@@ -91,6 +134,7 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
     clear() {
       branches.clear();
       lastHit = null;
+      lastDiagnostics = [];
     }
   };
 }
