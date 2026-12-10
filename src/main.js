@@ -1156,6 +1156,7 @@ async function startGame() {
         getCharacterMode: () => characterCore.snapshot().mode,
         getShipMode: () => state.camera,
         getCharacterCameraMode: () => characterCameraMode,
+        getCamera: () => camera,
         shipController: createShipCameraController({
           updateCamera,
           getMode: () => state.camera
