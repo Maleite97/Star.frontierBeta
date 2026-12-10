@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/raycast-matrixworld-guard
+      # Validation of the Runtime Raycast diagnostics branch.
       - feat/raycast-runtime-diagnostics
       - fix/workflow-67-world-init-integration
       - fix/workflow-68-world-scope
