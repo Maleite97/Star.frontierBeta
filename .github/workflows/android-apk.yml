@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/workflow-67-world-init-integration
+      - fix/workflow-68-world-scope
       - fix/ship-computer-character-separation
       - feature/landing-autopilot-throttle-toggle
       - feature/lunar-world-core-2026-11-23

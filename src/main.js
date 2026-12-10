@@ -254,6 +254,7 @@ engineeringTerminal = createEngineeringTerminalController({
 const characterHUD = createCharacterHUD(document);
 let characterCameraMode = 'third-person';
 let characterCameraInitialized = false;
+let activeGameWorld = null;
 let characterModel = null;
 let alexiaCharacter = null;
 let alexiaCrewController = null;
@@ -1243,7 +1244,7 @@ async function startGame() {
           resolveActor: profile => {
             if (profile.id === 'player-primary') {
               if (!playerCharacterActor) {
-                playerCharacterActor = world.createPlayerCharacterActor?.() || null;
+                playerCharacterActor = activeGameWorld?.createPlayerCharacterActor?.() || null;
                 if (playerCharacterActor) {
                   playerCharacterModel = playerCharacterActor.model || playerCharacterActor;
                   playerCharacterAnimator = playerCharacterActor.animator || null;
@@ -1254,7 +1255,7 @@ async function startGame() {
               return playerCharacterActor;
             }
             if (profile.id === 'alexia-crew') {
-              if (!alexiaCharacter) alexiaCharacter = world.createAlexiaCharacter?.() || null;
+              if (!alexiaCharacter) alexiaCharacter = activeGameWorld?.createAlexiaCharacter?.() || null;
               return alexiaCharacter;
             }
             let actor = runtimeCharacterActors.get(profile.id);
@@ -1694,6 +1695,7 @@ async function startGame() {
     starshipInterior = null;
     lightingConsoleInteractionAvailable = false;
     lightingConsoleActive = false;
+    activeGameWorld = null;
     characterModel = null;
     characterAnimator = null;
     characterPhysics = null;
@@ -1725,6 +1727,7 @@ function addShipBox(parent, geometry, material, position, rotation = { x: 0, y: 
 }
 
 async function init3D() {
+  activeGameWorld = null;
   characterModel = null;
   playerCharacterActor = null;
   alexiaCharacter = null;
@@ -1755,6 +1758,9 @@ async function init3D() {
     characterYaw,
     shipLandingTelemetry
   });
+  // Disponibiliza as fábricas do mundo ao resolver de atores do Runtime.
+  // O escopo é compartilhado porque resolveActor é registrado fora de init3D().
+  activeGameWorld = world;
 
   ({
     scene,
