@@ -1,0 +1,34 @@
+name: Group Core isolated tests
+
+on:
+  push:
+    branches:
+      - feat/group-core-foundation
+    paths:
+      - "src/core/groups/**"
+      - ".github/workflows/group-core-tests.yml"
+  pull_request:
+    branches:
+      - fix/workflow-67-world-init-integration
+    paths:
+      - "src/core/groups/**"
+      - ".github/workflows/group-core-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  group-core-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run Group Core tests
+        run: node --test src/core/groups/GroupCore.test.js
