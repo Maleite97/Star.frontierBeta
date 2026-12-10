@@ -3,8 +3,14 @@ import assert from 'node:assert/strict';
 import { createRaycastCore } from './RaycastCore.js';
 
 const validMatrixWorld = () => ({ elements: new Array(16).fill(0) });
-function makeObject({ visible = true, children = [] } = {}) {
-  return { visible, children, matrixWorld: validMatrixWorld() };
+function makeObject({ visible = true, children = [], name = null, type = null } = {}) {
+  const object = { visible, children, matrixWorld: validMatrixWorld() };
+  if (name) {
+    object.name = name;
+    object.uuid = 'uuid-' + name;
+  }
+  if (type) object.type = type;
+  return object;
 }
 function makeCamera() {
   return { matrixWorld: validMatrixWorld() };
