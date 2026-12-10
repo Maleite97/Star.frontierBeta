@@ -284,3 +284,26 @@ test('RuntimeBridge disposes systems in reverse registration order after shutdow
   ]);
   assert.equal(bridge.status, 'disposed');
 });
+
+
+test('RuntimeBridge reports the exact system and priority when initialization fails', async () => {
+  const stages = [];
+  const bridge = createRuntimeBridge(createFakeKernel(), {
+    onSystemStage: stage => stages.push({ name: stage.name, priority: stage.priority })
+  });
+  const original = new Error("Cannot read properties of null (reading 'matrixWorld')");
+  bridge.registerSystem('ship-computer', { priority: 30, initialize: () => {} });
+  bridge.registerSystem('world-transform', { priority: 36, initialize: () => { throw original; } });
+
+  await assert.rejects(() => bridge.initialize(), error => {
+    assert.match(error.message, /world-transform/);
+    assert.match(error.message, /prioridade 36/);
+    assert.match(error.message, /matrixWorld/);
+    assert.equal(error.cause, original);
+    return true;
+  });
+  assert.deepEqual(stages, [
+    { name: 'ship-computer', priority: 30 },
+    { name: 'world-transform', priority: 36 }
+  ]);
+});
