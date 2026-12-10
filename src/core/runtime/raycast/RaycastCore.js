@@ -5,20 +5,111 @@ import * as THREE from 'three';
  * O Core executa o Raycaster; cada ramificação fornece seus próprios alvos.
  * Ele não cria entidades nem decide qual ação de gameplay deve acontecer.
  */
-export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
+export function createRaycastCore({
+  raycaster = new THREE.Raycaster(),
+  onDiagnostic = null,
+  maxDiagnosticHistory = 100
+} = {}) {
   if (!raycaster || typeof raycaster.setFromCamera !== 'function' ||
       typeof raycaster.intersectObject !== 'function') {
     throw new TypeError('O Raycast Core precisa de um Raycaster compatível com Three.js.');
   }
 
+  if (onDiagnostic !== null && typeof onDiagnostic !== 'function') {
+    throw new TypeError('onDiagnostic deve ser uma função ou null.');
+  }
+
   const branches = new Map();
   let lastHit = null;
   let lastDiagnostics = [];
+  const diagnosticHistory = new Map();
+  const historyLimit = Number.isInteger(maxDiagnosticHistory)
+    ? Math.max(1, maxDiagnosticHistory)
+    : 100;
+
+  function inspectMatrixWorld(object) {
+    const elements = object?.matrixWorld?.elements;
+    if (elements == null) {
+      return { valid: false, status: 'missing', elementCount: 0, invalidElementIndices: [] };
+    }
+    if (elements.length !== 16) {
+      return {
+        valid: false,
+        status: 'invalid-length',
+        elementCount: Number.isFinite(elements.length) ? elements.length : null,
+        invalidElementIndices: []
+      };
+    }
+    const invalidElementIndices = [];
+    for (let index = 0; index < 16; index += 1) {
+      if (!Number.isFinite(elements[index])) invalidElementIndices.push(index);
+    }
+    return {
+      valid: invalidElementIndices.length === 0,
+      status: invalidElementIndices.length ? 'non-finite-values' : 'valid',
+      elementCount: 16,
+      invalidElementIndices
+    };
+  }
 
   function hasValidMatrixWorld(object) {
-    const elements = object?.matrixWorld?.elements;
-    return elements != null && elements.length === 16 &&
-      Array.from(elements).every(Number.isFinite);
+    return inspectMatrixWorld(object).valid;
+  }
+
+  function describeObject(object) {
+    const matrix = inspectMatrixWorld(object);
+    const path = [];
+    let current = object;
+    const visited = new Set();
+    while (current && !visited.has(current) && path.length < 12) {
+      visited.add(current);
+      path.unshift(current.name || current.type || current.constructor?.name || 'Object');
+      current = current.parent;
+    }
+    return {
+      objectType: object?.type || object?.constructor?.name || 'unknown',
+      objectName: object?.name || null,
+      objectUuid: object?.uuid || null,
+      objectId: object?.id ?? null,
+      entityId: object?.userData?.entityId ?? null,
+      characterId: object?.userData?.characterId ?? null,
+      visible: typeof object?.visible === 'boolean' ? object.visible : null,
+      parentPath: path,
+      matrixWorldStatus: matrix.status,
+      matrixWorldElementCount: matrix.elementCount,
+      invalidMatrixElementIndices: matrix.invalidElementIndices
+    };
+  }
+
+  function recordDiagnostic(details) {
+    const signature = [
+      details.reason,
+      details.branch || 'camera',
+      details.id || 'no-target-id',
+      details.objectUuid || details.objectName || details.objectType || 'unknown'
+    ].join('|');
+    const existing = diagnosticHistory.get(signature);
+    const diagnostic = {
+      ...details,
+      occurrences: (existing?.occurrences || 0) + 1,
+      firstSeenAt: existing?.firstSeenAt || new Date().toISOString(),
+      lastSeenAt: new Date().toISOString()
+    };
+    diagnosticHistory.set(signature, diagnostic);
+    while (diagnosticHistory.size > historyLimit) {
+      diagnosticHistory.delete(diagnosticHistory.keys().next().value);
+    }
+    lastDiagnostics.push({ ...diagnostic });
+
+    if (!existing) {
+      if (onDiagnostic) {
+        try { onDiagnostic({ ...diagnostic }); }
+        catch (error) { console.warn('[RaycastCore] O callback de diagnóstico falhou:', error); }
+      } else {
+        console.warn('[RaycastCore] matrixWorld inválida; alvo ignorado nesta consulta:', diagnostic);
+      }
+    }
+    return diagnostic;
   }
 
   // O Raycaster também lê matrixWorld dos descendentes ao intersectar recursivamente.
@@ -61,10 +152,14 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
     if (!camera || !hasValidMatrixWorld(camera) ||
         !Number.isFinite(ndc?.x) || !Number.isFinite(ndc?.y)) {
       lastHit = null;
-      if (camera) lastDiagnostics.push({
-        reason: 'camera-matrixWorld-unavailable',
-        id: null
-      });
+      if (camera) {
+        recordDiagnostic({
+          reason: 'camera-matrixWorld-unavailable',
+          branch: 'camera',
+          id: camera.userData?.entityId || camera.name || 'active-camera',
+          ...describeObject(camera)
+        });
+      }
       return null;
     }
 
@@ -85,11 +180,12 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
 
         const invalidObject = findInvalidMatrixWorld(target.object);
         if (invalidObject) {
-          lastDiagnostics.push({
+          recordDiagnostic({
             reason: 'target-matrixWorld-unavailable',
             branch: entry.name,
             id: target.id,
-            objectType: invalidObject.type || invalidObject.constructor?.name || 'unknown'
+            profileId: target.profileId || null,
+            ...describeObject(invalidObject)
           });
           continue;
         }
@@ -126,6 +222,9 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
     castFromCamera,
     getLastHit() { return lastHit; },
     getDiagnostics() { return lastDiagnostics.map(item => ({ ...item })); },
+    getDiagnosticHistory() {
+      return [...diagnosticHistory.values()].map(item => ({ ...item }));
+    },
     listBranches() {
       return [...branches.values()]
         .map(({ name, priority }) => ({ name, priority }))
@@ -135,6 +234,7 @@ export function createRaycastCore({ raycaster = new THREE.Raycaster() } = {}) {
       branches.clear();
       lastHit = null;
       lastDiagnostics = [];
+      diagnosticHistory.clear();
     }
   };
 }
