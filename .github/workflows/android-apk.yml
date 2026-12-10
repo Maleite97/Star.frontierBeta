@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/raycast-matrixworld-guard
       - fix/workflow-67-world-init-integration
       - fix/workflow-68-world-scope
       - fix/ship-computer-character-separation
