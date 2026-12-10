@@ -11,6 +11,10 @@ export function createRaycastRuntimeSystem({
   onReady = () => {}
 } = {}) {
   const core = createRaycastCore();
+  const diagnosticsApi = Object.freeze({
+    latest: () => core.getDiagnostics(),
+    history: () => core.getDiagnosticHistory()
+  });
   const characterBranch = createCharacterRaycastBranch({
     getPreparedActor: profileId => getCharacterRuntimeManager()?.getPreparedActor?.(profileId) || null
   });
@@ -22,6 +26,8 @@ export function createRaycastRuntimeSystem({
     initialize(context = {}) {
       context.raycastCore = core;
       context.raycastBranches = { characters: characterBranch };
+      // Acesso de diagnóstico para inspeção remota no WebView/Android.
+      globalThis.__starFrontierRaycastDiagnostics = diagnosticsApi;
       onReady(core, context.raycastBranches, context);
     },
     update(deltaSeconds, context = {}) {
@@ -42,6 +48,9 @@ export function createRaycastRuntimeSystem({
       core.castFromCamera({ camera: null });
     },
     dispose() {
+      if (globalThis.__starFrontierRaycastDiagnostics === diagnosticsApi) {
+        delete globalThis.__starFrontierRaycastDiagnostics;
+      }
       core.clear();
     },
     get service() { return core; },
