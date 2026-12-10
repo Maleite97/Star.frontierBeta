@@ -1147,7 +1147,11 @@ async function startGame() {
     await loadingStep(0, 'Preparando o ambiente de exploração...');
     if (!runtimeBridge) {
       const runtimeKernel = await loadRuntimeKernel({ maximumDeltaSeconds: 0.04 });
-      runtimeBridge = createRuntimeBridge(runtimeKernel);
+      runtimeBridge = createRuntimeBridge(runtimeKernel, {
+        onSystemStage: ({ name, priority }) => {
+          startupStage = `Runtime · ${name} (prioridade ${priority})`;
+        }
+      });
       const cameraRuntimeSystem = createCameraRuntimeSystem({
         getCharacterMode: () => characterCore.snapshot().mode,
         getShipMode: () => state.camera,
