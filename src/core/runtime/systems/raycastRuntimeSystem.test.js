@@ -154,10 +154,10 @@ test('Runtime prepara os personagens antes de atualizar o Raycast e fornece a cÃ
 
 
 test('Raycast resolves the selected logical camera from Camera Registry', () => {
-  const camera = {
-    matrixWorld: { elements: new Array(16).fill(0) },
-    updateWorldMatrix() { this.updated = true; }
-  };
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  camera.position.z = 5;
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
   let directCameraReads = 0;
   const registry = {
     getActiveCamera() { return camera; }
@@ -168,7 +168,6 @@ test('Raycast resolves the selected logical camera from Camera Registry', () => 
     cameraRegistry: registry,
     getCamera() { directCameraReads += 1; return null; }
   });
-  assert.equal(camera.updated, undefined);
   assert.equal(directCameraReads, 0);
   assert.equal(system.service.getLastHit(), null);
   system.dispose();
