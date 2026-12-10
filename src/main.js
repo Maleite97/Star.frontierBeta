@@ -1695,6 +1695,7 @@ async function startGame() {
     starshipInterior = null;
     lightingConsoleInteractionAvailable = false;
     lightingConsoleActive = false;
+    activeGameWorld = null;
     characterModel = null;
     characterAnimator = null;
     characterPhysics = null;
