@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/raycast-matrixworld-guard
+      - integration/raycast-diagnostics-rebased
       - fix/workflow-67-world-init-integration
       - fix/workflow-68-world-scope
       - fix/ship-computer-character-separation
@@ -77,6 +78,7 @@ on:
       - "**/CMakeLists.txt"
   pull_request:
     branches:
+      - integration/raycast-diagnostics-rebased
       - feat/runtime-camera-registry
       - fix/workflow-68-world-scope
       - fix/runtime-startup-system-trace
