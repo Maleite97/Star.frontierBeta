@@ -1,9 +1,9 @@
 const CAMERA_VIEWS = Object.freeze({
   'C:01': Object.freeze({ owner: 'character', mode: 'third-person', label: 'Personagem · terceira pessoa' }),
   'C:02': Object.freeze({ owner: 'character', mode: 'first-person', label: 'Personagem · primeira pessoa' }),
-  'C:03': Object.freeze({ owner: 'ship', mode: 0, label: 'Nave · cabine de pilotagem' }),
-  'C:04': Object.freeze({ owner: 'ship', mode: 1, label: 'Nave · câmera interna' }),
-  'C:05': Object.freeze({ owner: 'ship', mode: 2, label: 'Nave · câmera externa' })
+  'C:03': Object.freeze({ owner: 'ship', mode: 0, label: 'Nave · primeira pessoa' }),
+  'C:04': Object.freeze({ owner: 'ship', mode: 1, label: 'Nave · cabine' }),
+  'C:05': Object.freeze({ owner: 'ship', mode: 2, label: 'Nave · terceira pessoa' })
 });
 
 /**
