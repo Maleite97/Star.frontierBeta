@@ -127,12 +127,12 @@ test('Raycast Core ignora grupo de personagem cujo matrixWorld ainda não está 
   const hit = core.castFromCamera({ camera: makeCamera() });
 
   assert.equal(hit?.id, 'character:max');
-  assert.deepEqual(core.getDiagnostics(), [{
-    reason: 'target-matrixWorld-unavailable',
-    branch: 'characters',
-    id: 'character:alexia',
-    objectType: 'Object'
-  }]);
+  const diagnostic = core.getDiagnostics()[0];
+  assert.equal(diagnostic.reason, 'target-matrixWorld-unavailable');
+  assert.equal(diagnostic.branch, 'characters');
+  assert.equal(diagnostic.id, 'character:alexia');
+  assert.equal(diagnostic.objectType, 'Object');
+  assert.equal(diagnostic.matrixWorldStatus, 'missing');
 });
 
 test('Raycast Core verifica matrixWorld dos descendentes antes de intersectar recursivamente', () => {
@@ -161,4 +161,101 @@ test('Raycast Core não chama setFromCamera quando matrixWorld da câmera é inv
   assert.equal(core.castFromCamera({ camera }), null);
   assert.equal(raycaster.lastRay, undefined);
   assert.equal(core.getDiagnostics()[0]?.reason, 'camera-matrixWorld-unavailable');
+});
+
+
+test('Raycast Core registra identidade, tipo, visibilidade e matriz do objeto inválido', () => {
+  const invalid = makeObject({ name: 'AlexiaBody', type: 'Group' });
+  invalid.uuid = 'alexia-body-uuid';
+  invalid.userData = { characterId: 'alexia-crew', entityId: 'crew:alexia' };
+  invalid.matrixWorld = { elements: [1, 2, Number.NaN] };
+  const valid = makeObject({ name: 'MaxBody' });
+  const logged = [];
+  const core = createRaycastCore({
+    raycaster: makeRaycaster(new Map([[valid, [{ distance: 2, object: valid }]]])),
+    onDiagnostic: item => logged.push(item)
+  });
+  core.registerBranch('characters', {
+    getTargets: () => [
+      { id: 'character:alexia', profileId: 'alexia-crew', object: invalid },
+      { id: 'character:max', profileId: 'player-primary', object: valid }
+    ]
+  });
+
+  const hit = core.castFromCamera({ camera: makeCamera() });
+  const diagnostic = core.getDiagnostics()[0];
+
+  assert.equal(hit?.id, 'character:max');
+  assert.equal(diagnostic.objectName, 'AlexiaBody');
+  assert.equal(diagnostic.objectUuid, 'alexia-body-uuid');
+  assert.equal(diagnostic.objectId, 1);
+  assert.equal(diagnostic.entityId, 'crew:alexia');
+  assert.equal(diagnostic.characterId, 'alexia-crew');
+  assert.equal(diagnostic.objectType, 'Group');
+  assert.equal(diagnostic.visible, true);
+  assert.equal(diagnostic.matrixWorldStatus, 'invalid-length');
+  assert.deepEqual(diagnostic.parentPath, ['AlexiaBody']);
+  assert.equal(logged.length, 1);
+});
+
+test('Raycast Core identifica descendente inválido e mantém o caminho hierárquico', () => {
+  const child = makeObject({ name: 'AlexiaMesh', type: 'Mesh' });
+  child.matrixWorld = null;
+  const root = makeObject({ name: 'AlexiaRoot', children: [child] });
+  const core = createRaycastCore({ raycaster: makeRaycaster() });
+  core.registerBranch('characters', {
+    getTargets: () => [{ id: 'character:alexia', object: root }]
+  });
+
+  core.castFromCamera({ camera: makeCamera() });
+  const diagnostic = core.getDiagnostics()[0];
+
+  assert.equal(diagnostic.objectName, 'AlexiaMesh');
+  assert.equal(diagnostic.matrixWorldStatus, 'missing');
+  assert.deepEqual(diagnostic.parentPath, ['AlexiaRoot', 'AlexiaMesh']);
+});
+
+test('Raycast Core agrega repetições sem emitir logs a cada frame', () => {
+  const invalid = makeObject({ name: 'repeated-invalid' });
+  invalid.matrixWorld.elements[3] = Number.NaN;
+  const logged = [];
+  const core = createRaycastCore({
+    raycaster: makeRaycaster(),
+    onDiagnostic: item => logged.push(item)
+  });
+  core.registerBranch('characters', {
+    getTargets: () => [{ id: 'character:test', object: invalid }]
+  });
+
+  core.castFromCamera({ camera: makeCamera() });
+  core.castFromCamera({ camera: makeCamera() });
+  core.castFromCamera({ camera: makeCamera() });
+
+  assert.equal(logged.length, 1);
+  assert.equal(core.getDiagnostics()[0].matrixWorldStatus, 'non-finite-values');
+  assert.deepEqual(core.getDiagnostics()[0].invalidMatrixElementIndices, [3]);
+  assert.equal(core.getDiagnosticHistory()[0].occurrences, 3);
+});
+
+test('Raycast Core inclui identificação da câmera quando matrixWorld é inválida', () => {
+  const logged = [];
+  const core = createRaycastCore({
+    raycaster: makeRaycaster(),
+    onDiagnostic: item => logged.push(item)
+  });
+  const camera = {
+    matrixWorld: null,
+    name: 'GameplayCamera',
+    type: 'PerspectiveCamera',
+    uuid: 'gameplay-camera-uuid'
+  };
+
+  assert.equal(core.castFromCamera({ camera }), null);
+  assert.equal(core.getDiagnostics()[0].reason, 'camera-matrixWorld-unavailable');
+  assert.equal(logged[0].objectName, 'GameplayCamera');
+  assert.equal(logged[0].objectUuid, 'gameplay-camera-uuid');
+});
+
+test('Raycast Core rejeita callback de diagnóstico inválido', () => {
+  assert.throws(() => createRaycastCore({ onDiagnostic: true }), /onDiagnostic/);
 });
