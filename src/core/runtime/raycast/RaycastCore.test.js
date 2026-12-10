@@ -173,6 +173,7 @@ test('Raycast Core não chama setFromCamera quando matrixWorld da câmera é inv
 test('Raycast Core registra identidade, tipo, visibilidade e matriz do objeto inválido', () => {
   const invalid = makeObject({ name: 'AlexiaBody', type: 'Group' });
   invalid.uuid = 'alexia-body-uuid';
+  invalid.id = 1;
   invalid.userData = { characterId: 'alexia-crew', entityId: 'crew:alexia' };
   invalid.matrixWorld = { elements: [1, 2, Number.NaN] };
   const valid = makeObject({ name: 'MaxBody' });
