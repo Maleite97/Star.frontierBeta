@@ -1,10 +1,12 @@
 import { createCameraState } from '../camera/cameraState.js';
 import { createCameraTransitionManager } from '../camera/cameraTransitionManager.js';
+import { createCameraRegistry } from '../camera/cameraRegistry.js';
 
 export function createCameraRuntimeSystem({
   getCharacterMode,
   getShipMode,
   getCharacterCameraMode,
+  getCamera = () => null,
   shipController,
   characterController
 } = {}) {
@@ -21,6 +23,7 @@ export function createCameraRuntimeSystem({
     characterMode: getCharacterCameraMode()
   });
   const transitions = createCameraTransitionManager(cameraState);
+  const cameraRegistry = createCameraRegistry({ getCamera });
   let initialized = false;
 
   const service = {
@@ -37,13 +40,20 @@ export function createCameraRuntimeSystem({
       const mode = onFoot ? getCharacterCameraMode() : getShipMode();
       transitions.begin(id, mode);
       controller.update();
+      const cameraId = onFoot
+        ? (mode === 'first-person' ? 'C:02' : 'C:01')
+        : (mode === 0 ? 'C:03' : mode === 1 ? 'C:04' : 'C:05');
+      cameraRegistry.setActive(cameraId);
+      cameraRegistry.getActiveCamera();
       cameraState.nextFrame();
       transitions.complete();
       return true;
     },
     reset() {
       cameraState.reset();
+      cameraRegistry.reset();
     },
+    get cameraRegistry() { return cameraRegistry; },
     transitions
   };
 
@@ -53,6 +63,8 @@ export function createCameraRuntimeSystem({
       if (initialized) return false;
       initialized = true;
       context.cameraRuntime = service;
+      context.cameraRegistry = cameraRegistry;
+      context.getActiveCamera = () => cameraRegistry.getActiveCamera();
       return true;
     },
     update() {
@@ -61,6 +73,8 @@ export function createCameraRuntimeSystem({
     },
     shutdown(context = {}) {
       if (context.cameraRuntime === service) delete context.cameraRuntime;
+      if (context.cameraRegistry === cameraRegistry) delete context.cameraRegistry;
+      if (context.getActiveCamera) delete context.getActiveCamera;
       service.reset();
       initialized = false;
     },

@@ -26,9 +26,11 @@ export function createRaycastRuntimeSystem({
     },
     update(deltaSeconds, context = {}) {
       // A consulta central apenas identifica o alvo; não troca nem controla atores.
-      const camera = typeof context.getCamera === 'function'
-        ? context.getCamera()
-        : context.camera;
+      const camera = context.cameraRegistry
+        ? context.cameraRegistry.getActiveCamera()
+        : typeof context.getCamera === 'function'
+          ? context.getCamera()
+          : context.camera;
       if (!camera) {
         core.castFromCamera({ camera: null });
         return;

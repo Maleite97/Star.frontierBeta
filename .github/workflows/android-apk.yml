@@ -76,7 +76,9 @@ on:
       - "**/CMakeLists.txt"
   pull_request:
     branches:
+      - feat/runtime-camera-registry
       - fix/workflow-68-world-scope
+      - fix/runtime-startup-system-trace
       - feature/alexia-chat-core
       - feature/core-runtime-foundation
       - feature/refinery-core-energy-final-validation
