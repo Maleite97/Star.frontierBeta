@@ -7,7 +7,10 @@ const validCallback = (value, label) => {
 const REQUIRED_KERNEL_METHODS = ['initialize', 'start', 'pause', 'resume', 'stop', 'tick'];
 const REQUIRED_KERNEL_VALUES = ['status', 'frameCount', 'elapsedSeconds'];
 
-export function createRuntimeBridge(kernel) {
+export function createRuntimeBridge(kernel, { onSystemStage = () => {} } = {}) {
+  if (typeof onSystemStage !== 'function') {
+    throw new TypeError('onSystemStage deve ser uma função.');
+  }
   if (!kernel || REQUIRED_KERNEL_METHODS.some(name => typeof kernel[name] !== 'function') ||
       REQUIRED_KERNEL_VALUES.some(name => !(name in kernel))) {
     throw new TypeError('O núcleo do Runtime não implementa o contrato completo.');
@@ -134,7 +137,17 @@ export function createRuntimeBridge(kernel) {
           // Register before invoking initialize so partial allocations are also
           // released if this system throws halfway through its setup.
           initializedSystems.push(entry);
-          await entry.initialize?.(context);
+          context.runtimeStartupSystem = { name: entry.name, priority: entry.priority };
+          onSystemStage({ name: entry.name, priority: entry.priority, context });
+          try {
+            await entry.initialize?.(context);
+          } catch (cause) {
+            const detail = cause instanceof Error ? cause.message : String(cause);
+            throw new Error(
+              `Falha ao inicializar o sistema Runtime "${entry.name}" (prioridade ${entry.priority}): ${detail}`,
+              { cause }
+            );
+          }
         }
         initialized = true;
         return true;
