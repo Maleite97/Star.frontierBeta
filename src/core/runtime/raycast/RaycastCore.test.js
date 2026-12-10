@@ -202,6 +202,7 @@ test('Raycast Core identifica descendente inválido e mantém o caminho hierárq
   const child = makeObject({ name: 'AlexiaMesh', type: 'Mesh' });
   child.matrixWorld = null;
   const root = makeObject({ name: 'AlexiaRoot', children: [child] });
+  child.parent = root;
   const core = createRaycastCore({ raycaster: makeRaycaster() });
   core.registerBranch('characters', {
     getTargets: () => [{ id: 'character:alexia', object: root }]
