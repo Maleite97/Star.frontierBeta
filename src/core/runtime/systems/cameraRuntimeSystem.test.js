@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCameraRuntimeSystem } from './cameraRuntimeSystem.js';
+import { createCameraRegistry } from '../camera/cameraRegistry.js';
 import { createCameraState } from '../camera/cameraState.js';
 import { createCameraInputController } from '../camera/cameraInputController.js';
 
@@ -92,4 +93,58 @@ test('camera input adapter validates and stores camera mode, view and aim intent
   assert.deepEqual(state.aim, { x: -1, y: 1 });
   input.resetAim();
   assert.deepEqual(state.aim, { x: 0, y: 0 });
+});
+
+
+test('camera registry assigns stable IDs to character and ship views without duplicating the Three camera', () => {
+  const matrixWorld = { elements: new Array(16).fill(0) };
+  const camera = {
+    matrixWorld,
+    updateWorldMatrix: (...args) => { camera.lastUpdate = args; }
+  };
+  let characterMode = 'on-foot';
+  let characterCameraMode = 'third-person';
+  let shipMode = 0;
+  const runtime = createCameraRuntimeSystem({
+    getCharacterMode: () => characterMode,
+    getShipMode: () => shipMode,
+    getCharacterCameraMode: () => characterCameraMode,
+    getCamera: () => camera,
+    shipController: { update() {} },
+    characterController: { update() {} }
+  });
+  const context = {};
+  runtime.initialize(context);
+  runtime.service.updateActive();
+  assert.equal(context.cameraRegistry.getActiveId(), 'C:01');
+  assert.equal(context.cameraRegistry.getActiveCamera(), camera);
+  assert.deepEqual(camera.lastUpdate, [true, false]);
+
+  characterCameraMode = 'first-person';
+  runtime.service.updateActive();
+  assert.equal(context.cameraRegistry.getActiveId(), 'C:02');
+
+  characterMode = 'ship-control';
+  shipMode = 0;
+  runtime.service.updateActive();
+  assert.equal(context.cameraRegistry.getActiveId(), 'C:03');
+  shipMode = 1;
+  runtime.service.updateActive();
+  assert.equal(context.cameraRegistry.getActiveId(), 'C:04');
+  shipMode = 2;
+  runtime.service.updateActive();
+  assert.equal(context.cameraRegistry.getActiveId(), 'C:05');
+
+  assert.equal(context.cameraRegistry.list().length, 5);
+  assert.equal(context.cameraRegistry.getActiveCamera(), camera);
+  runtime.shutdown(context);
+  assert.equal(context.cameraRegistry, undefined);
+});
+
+test('camera registry reports unavailable matrixWorld instead of passing an invalid camera to Raycast', () => {
+  const registry = createCameraRegistry({ getCamera: () => ({ matrixWorld: null }) });
+  registry.setActive('C:02');
+  assert.equal(registry.getActiveCamera(), null);
+  assert.equal(registry.getStatus().reason, 'camera-matrixWorld-unavailable');
+  assert.equal(registry.getStatus().id, 'C:02');
 });
